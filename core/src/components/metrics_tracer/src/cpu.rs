@@ -6,6 +6,17 @@ use aya_ebpf::{
 
 use crate::data_structures::{CPU_FREQUENCY, CPU_IDLE, CPU_IDLE_LAST_STATE, CpuFrequency, CpuIdle};
 
+/// Handler for the `power:cpu_idle` tracepoint.
+///
+/// The tracepoint fires twice per idle period: once with the C-state the CPU is
+/// entering, and once with `PWR_EVENT_EXIT` (`(u32)-1`) when the CPU wakes up.
+/// Only C-state changes are sent to userspace, so an event is skipped when:
+/// - `state` is `PWR_EVENT_EXIT`, i.e. the CPU is leaving its idle state;
+/// - `state` is the last state reported for that CPU (kept in `CPU_IDLE_LAST_STATE`).
+///
+/// The exit check is made on the incoming `state`, before the map lookup, so an
+/// exit event is never stored as a CPU's last state: if it were, every later event
+/// on that CPU would be skipped and the CPU would not be reported again.
 pub fn cpu_idle(ctx: TracePointContext) -> Result<(), i64> {
     let state_offset = 8;
     let cpu_id_offset = 12;
@@ -13,14 +24,6 @@ pub fn cpu_idle(ctx: TracePointContext) -> Result<(), i64> {
     let cpu_id: u32 = unsafe { ctx.read_at(cpu_id_offset) }?;
     let cgroup_id = unsafe { bpf_get_current_cgroup_id() };
 
-    // power:cpu_idle fires twice per idle period: once with the C-state being entered
-    // and once with PWR_EVENT_EXIT ((u32)-1) when the CPU wakes up.
-    // Only C-state changes are reported, so skip:
-    //      - exit events (state == PWR_EVENT_EXIT)
-    //      - entries into the same state as the last reported one
-    // The check used to compare `last_state` against PWR_EVENT_EXIT instead of `state`:
-    // the first exit event was stored as the last state, after which every later
-    // event on that CPU matched and nothing was emitted again.
     if state == PWR_EVENT_EXIT {
         return Ok(());
     }
