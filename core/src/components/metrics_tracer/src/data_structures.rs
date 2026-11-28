@@ -105,11 +105,13 @@ pub struct SslEvent {
     pub cgroup_id: u64,
 }
 
-// Map: connect-start timestamp by socket pointer.
-// LRU: entries are only removed when tcp_rcv_state_process sees the SYN-ACK, so a
-// connect() that fails or times out would leave its entry behind. With a plain
-// HashMap the map fills up after 4096 such connections and every later insert
-// fails, silently ending the latency metric.
+/// Connect-start timestamp by socket pointer.
+///
+/// This is an LRU map because an entry is only removed when `tcp_rcv_state_process`
+/// sees the SYN-ACK: a `connect()` that fails or times out leaves its entry behind.
+/// With a plain `HashMap` the map would be full after 4096 such connections, every
+/// later insert would fail and the TCP connect latency metric would stop for good.
+/// The LRU map evicts the oldest entries instead.
 #[map(name = "time_stamp_start")]
 pub static mut TIME_STAMP_START: LruHashMap<*mut core::ffi::c_void, TimeStampStartInfo> =
     LruHashMap::<*mut core::ffi::c_void, TimeStampStartInfo>::with_max_entries(4096, 0);
@@ -141,8 +143,11 @@ pub static CPU_IDLE: PerfEventArray<CpuIdle> = PerfEventArray::new(0);
 pub static mut CPU_IDLE_LAST_STATE: HashMap<u32, u32> =
     HashMap::<u32, u32>::with_max_entries(256, 0);
 
-// LRU for the same reason: a thread that dies between SSL_read/SSL_write entry
-// and return never removes its entry.
+/// Bytes requested by an in-flight `SSL_read`/`SSL_write` call, keyed by pid_tgid.
+///
+/// The entry is written by the entry uprobe and removed by the return uprobe. This is
+/// an LRU map for the same reason as `TIME_STAMP_START`: a thread that dies between
+/// the two never removes its entry, and a full `HashMap` would stop the SSL metrics.
 #[map(name = "ssl_ctx_map")]
 pub static mut SSL_CTX_MAP: LruHashMap<u64, i32> =
     LruHashMap::<u64, i32>::with_max_entries(4096, 0);
