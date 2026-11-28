@@ -70,6 +70,50 @@ pub fn resolve_libssl_path() -> anyhow::Result<Option<String>> {
     Ok(None)
 }
 
+/// Outcome of attaching the optional eBPF probes at startup.
+///
+/// Each probe is recorded instead of being `?`-propagated, so a hook that does not
+/// exist on the running kernel only disables the metrics that depend on it.
+#[derive(Debug, Default)]
+pub struct ProbeAttachments {
+    pub attached: Vec<String>,
+    pub failed: Vec<String>,
+}
+
+impl ProbeAttachments {
+    /// Record the result of attaching `probe`, logging a warning on failure.
+    pub fn record(&mut self, probe: &str, result: Result<(), anyhow::Error>) {
+        match result {
+            Ok(()) => self.attached.push(probe.to_string()),
+            Err(e) => {
+                warn!("{} not attached, continuing without it: {:#}", probe, e);
+                self.failed.push(probe.to_string());
+            }
+        }
+    }
+
+    /// Fail only when nothing at all could be attached.
+    pub fn ensure_any_attached(&self) -> Result<(), anyhow::Error> {
+        if self.attached.is_empty() {
+            return Err(anyhow!(
+                "none of the eBPF probes could be attached (tried: {})",
+                self.failed.join(", ")
+            ));
+        }
+        if self.failed.is_empty() {
+            info!("All {} eBPF probes attached", self.attached.len());
+        } else {
+            warn!(
+                "{} eBPF probes attached, {} skipped: {}",
+                self.attached.len(),
+                self.failed.len(),
+                self.failed.join(", ")
+            );
+        }
+        Ok(())
+    }
+}
+
 /// Initialise the shared OpenTelemetry metrics handle and the Docker/K8s
 /// service cache used by every perf-buffer consumer.
 pub async fn init_metrics_and_cache(
@@ -534,4 +578,43 @@ pub async fn event_listener(bpf_maps: BpfMapsData, meter: Meter) -> Result<(), a
     }
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ProbeAttachments;
+
+    #[test]
+    fn a_failed_probe_does_not_stop_the_others() {
+        let mut probes = ProbeAttachments::default();
+        probes.record("tracepoint power:cpu_idle", Ok(()));
+        probes.record(
+            "tracepoint sched:sched_stat_wait",
+            Err(anyhow::anyhow!("tracepoint does not exist")),
+        );
+        probes.record("tracepoint sched:sched_stat_runtime", Ok(()));
+
+        assert_eq!(
+            probes.attached,
+            ["tracepoint power:cpu_idle", "tracepoint sched:sched_stat_runtime"]
+        );
+        assert_eq!(probes.failed, ["tracepoint sched:sched_stat_wait"]);
+        assert!(probes.ensure_any_attached().is_ok());
+    }
+
+    #[test]
+    fn startup_fails_when_nothing_attached() {
+        let mut probes = ProbeAttachments::default();
+        probes.record("kprobe tcp_v4_connect", Err(anyhow::anyhow!("kprobes disabled")));
+        probes.record("kprobe tcp_v6_connect", Err(anyhow::anyhow!("kprobes disabled")));
+
+        let err = probes.ensure_any_attached().unwrap_err().to_string();
+        assert!(err.contains("kprobe tcp_v4_connect"));
+        assert!(err.contains("kprobe tcp_v6_connect"));
+    }
+
+    #[test]
+    fn no_probes_recorded_is_an_error() {
+        assert!(ProbeAttachments::default().ensure_any_attached().is_err());
+    }
 }
