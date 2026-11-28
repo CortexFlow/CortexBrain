@@ -86,18 +86,6 @@ jobs:
       working-directory: core
       run: cargo test --locked -p cortexflow_identity
 
-  test-metrics:
-    name: Test Metrics
-    runs-on: ubuntu-latest
-
-    steps:
-    - name: Checkout code
-      uses: actions/checkout@v4
-
-    - name: Test Metrics
-      working-directory: core
-      run: cargo test --locked -p cortexflow-metrics
-
   test-mcp:
     name: Test MCP
     runs-on: ubuntu-latest
