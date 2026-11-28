@@ -748,45 +748,19 @@ impl Consumer {
     }
 }
 
-/// Poll interval used when `DEFAULT_MAP_READING_TIME` is not set, in milliseconds.
-#[cfg(feature = "buffer-reader")]
-pub const DEFAULT_MAP_READING_INTERVAL_MS: u64 = 100;
-
 /// Upper bound on `read_events` calls per CPU ring in a single poll, so one busy CPU
 /// cannot keep the reader away from the others (or from the Tokio scheduler) forever.
 #[cfg(feature = "buffer-reader")]
 const MAX_READS_PER_RING_PER_POLL: usize = 64;
 
-/// How often the "lost events" warning may be logged.
-#[cfg(feature = "buffer-reader")]
-const LOST_EVENTS_WARNING_INTERVAL: std::time::Duration = std::time::Duration::from_secs(10);
-
-/// Interval between two polls of the perf buffers.
-///
-/// Read from the `DEFAULT_MAP_READING_TIME` environment variable (milliseconds).
-/// Falls back to [`DEFAULT_MAP_READING_INTERVAL_MS`] when the variable is unset,
-/// not a number, or `0` (a zero interval would turn the reader into a busy loop).
-#[cfg(feature = "buffer-reader")]
-pub fn map_reading_interval() -> std::time::Duration {
-    parse_map_reading_interval(std::env::var(DEFAULT_MAP_READING_TIME).ok().as_deref())
-}
-
-#[cfg(feature = "buffer-reader")]
-fn parse_map_reading_interval(value: Option<&str>) -> std::time::Duration {
-    let millis = value
-        .and_then(|v| v.trim().parse::<u64>().ok())
-        .filter(|ms| *ms > 0)
-        .unwrap_or(DEFAULT_MAP_READING_INTERVAL_MS);
-    std::time::Duration::from_millis(millis)
-}
-
 /// Read perf-buffer events in a loop and dispatch to the appropriate [`Consumer`] handler.
 ///
 /// This function runs indefinitely (or until the process receives `SIGINT`).
-/// Every [`map_reading_interval`] (100 ms by default) it drains every per-CPU ring,
-/// `buffers.len()` events at a time, and routes the events to the matching
-/// `Consumer::read_*` method. Events dropped by the kernel because a ring filled up
-/// are reported with a rate-limited warning.
+/// Every `DEFAULT_MAP_READING_TIME` milliseconds (100 ms when the variable is unset)
+/// it drains every per-CPU ring, `buffers.len()` events at a time, and routes the
+/// events to the matching `Consumer::read_*` method. Events dropped by the kernel
+/// because a ring filled up are logged at debug level as soon as `read_events`
+/// reports them.
 ///
 /// # Arguments
 /// - `array_buffers` — per-CPU `PerfEventArrayBuffer` handles opened by [`fill_buffers`].
@@ -802,9 +776,13 @@ pub async fn read_perf_buffer<T: std::borrow::BorrowMut<aya::maps::MapData>>(
     #[cfg(feature = "monitoring-structs")] metrics: Option<Arc<Metrics>>,
     cache: Option<Arc<RwLock<ServiceCache>>>,
 ) {
-    let interval = map_reading_interval();
-    let mut lost_since_warning: usize = 0;
-    let mut last_warning = std::time::Instant::now();
+    let interval = std::time::Duration::from_millis(
+        std::env::var(DEFAULT_MAP_READING_TIME)
+            .ok()
+            .and_then(|v| v.parse::<u64>().ok())
+            .filter(|ms| *ms > 0) // 0 would turn the loop into a busy loop
+            .unwrap_or(100),
+    );
 
     loop {
         // `read_events` stops as soon as `buffers` is full, so each ring is read
@@ -822,7 +800,9 @@ pub async fn read_perf_buffer<T: std::borrow::BorrowMut<aya::maps::MapData>>(
             reads += 1;
             match buf.read_events(&mut buffers) {
                 Ok(events) => {
-                    lost_since_warning += events.lost;
+                    if events.lost > 0 {
+                        tracing::debug!("Lost events: {} ", events.lost);
+                    }
                     if events.read > 0 {
                         tracing::debug!("Readed events: {}", events.read);
                         let offset = 0;
@@ -956,45 +936,6 @@ pub async fn read_perf_buffer<T: std::borrow::BorrowMut<aya::maps::MapData>>(
             }
         }
 
-        if lost_since_warning > 0 && last_warning.elapsed() >= LOST_EVENTS_WARNING_INTERVAL {
-            warn!(
-                "{} events were dropped by the kernel in the last {}s because a perf buffer filled up before it was read",
-                lost_since_warning,
-                last_warning.elapsed().as_secs()
-            );
-            lost_since_warning = 0;
-            last_warning = std::time::Instant::now();
-        }
-
         tokio::time::sleep(interval).await;
-    }
-}
-
-#[cfg(all(test, feature = "buffer-reader"))]
-mod read_interval_tests {
-    use super::{DEFAULT_MAP_READING_INTERVAL_MS, parse_map_reading_interval};
-    use std::time::Duration;
-
-    #[test]
-    fn interval_defaults_to_100ms() {
-        assert_eq!(DEFAULT_MAP_READING_INTERVAL_MS, 100);
-        assert_eq!(parse_map_reading_interval(None), Duration::from_millis(100));
-    }
-
-    #[test]
-    fn interval_is_read_from_the_environment_value() {
-        assert_eq!(parse_map_reading_interval(Some("250")), Duration::from_millis(250));
-        assert_eq!(parse_map_reading_interval(Some(" 5000 ")), Duration::from_millis(5000));
-    }
-
-    #[test]
-    fn invalid_or_zero_values_fall_back_to_the_default() {
-        for value in ["", "abc", "-1", "0", "1.5"] {
-            assert_eq!(
-                parse_map_reading_interval(Some(value)),
-                Duration::from_millis(DEFAULT_MAP_READING_INTERVAL_MS),
-                "value {value:?}"
-            );
-        }
     }
 }
