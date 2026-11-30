@@ -1,0 +1,156 @@
+services:
+  cortexflow-metrics:
+    image: lorenzotettamanti/alpine-cf-metrics:latest
+    container_name: cortexflow-metrics
+    stop_signal: SIGINT
+    restart: unless-stopped
+    privileged: true
+    pid: host
+    init: true
+    command: ["/usr/local/bin/cortexflow-metrics"]
+    depends_on:
+      - cortexflow-identity
+    environment:
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4317
+      - OTEL_EXPORTER_OTLP_PROTOCOL=grpc
+      - LIBSSL_PATH=/host/usr/lib/x86_64-linux-gnu/libssl.so.3
+      - DEFAULT_MAP_READING_TIME=100
+    volumes:
+      - type: bind
+        source: /sys/fs/bpf
+        target: /sys/fs/bpf
+        bind:
+          propagation: shared
+      - /lib/modules:/lib/modules:ro
+      - /sys/kernel/debug:/sys/kernel/debug
+      - /proc:/host/proc:ro
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /var/lib/docker:/var/lib/docker:ro
+      - /usr/lib/x86_64-linux-gnu/libssl.so.3:/host/usr/lib/x86_64-linux-gnu/libssl.so.3:ro
+    networks:
+      - cortexflow
+
+  cortexflow-identity:
+    image: lorenzotettamanti/cortexflow-identity:lru-update2
+    container_name: cortexflow-identity
+    stop_signal: SIGINT
+    restart: unless-stopped
+    privileged: true
+    pid: host
+    init: true
+    command: ["/usr/local/bin/cortexflow-identity-service"]
+    environment:
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4317
+      - OTEL_EXPORTER_OTLP_PROTOCOL=grpc
+      - DEFAULT_MAP_READING_TIME=100
+      - BLOCKLIST_FILE=/etc/cortexbrain/blocklist
+    volumes:
+      - type: bind
+        source: /sys/fs/bpf
+        target: /sys/fs/bpf
+        bind:
+          propagation: shared
+      - /lib/modules:/lib/modules:ro
+      - /sys/kernel/debug:/sys/kernel/debug
+      - /proc:/host/proc:ro
+      - ./config:/etc/cortexbrain:ro
+    networks:
+      - cortexflow
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.162.0
+    container_name: otel-collector
+    command:
+      - "--config=/conf/otel-collector-config.yaml"
+    ports:
+      - "4317:4317"
+      - "4318:4318"
+      - "8889:8889"
+    environment:
+      - GOMEMLIMIT=1600MiB
+    volumes:
+      - ./otel-collector-config.yaml:/conf/otel-collector-config.yaml:ro
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks:
+      - cortexflow
+    depends_on:
+      - cortexflow-metrics
+
+  nvidia-dcgm:
+    image: nvidia/dcgm-exporter:4.8.4
+    container_name: nvidia-dcgm
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    cap_add:
+      - SYS_ADMIN
+    depends_on:
+      - cortexflow-metrics
+    restart: always
+    gpus: all
+    ports:
+      - "9400:9400"
+    networks:
+      - cortexflow
+
+  prometheus:
+    image: prom/prometheus:v3.13.3
+    container_name: prometheus
+    user: "65534:65534"
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--web.enable-lifecycle"
+      - "--web.enable-admin-api" # useful to delete series from the tsdb
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks:
+      - cortexflow
+    healthcheck:
+      test:
+        ["CMD", "promtool", "check", "healthy", "--url=http://localhost:9090/"]
+      interval: 10s
+      timeout: 30s
+      retries: 5
+      start_period: 40s
+    restart: on-failure
+    depends_on:
+      - otel-collector
+
+  grafana:
+    image: grafana/grafana:13.1.0
+    container_name: grafana
+    user: "472:472"
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_USERS_ALLOW_SIGN_UP=false
+      - GF_AUTH_ANONYMOUS_ENABLED=false
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks:
+      - cortexflow
+    restart: on-failure
+    depends_on:
+      prometheus:
+        condition: service_healthy
+
+networks:
+  cortexflow:
+
+volumes:
+  prometheus-data:
+  grafana-data:
