@@ -5,8 +5,8 @@
     "name": "cortexbrain-main",
     "namespace": "default",
     "uid": "e836215a-6a7c-47fb-a5ee-027eeb76e76a",
-    "resourceVersion": "1796042308703993",
-    "generation": 1,
+    "resourceVersion": "1796047222974018",
+    "generation": 3,
     "creationTimestamp": "2026-11-30T12:38:28Z",
     "labels": {
       "grafana.app/deprecatedInternalID": "1682725892878336"
@@ -15,9 +15,11 @@
       "grafana.app/createdBy": "access-policy:service",
       "grafana.app/managedBy": "classic-file-provisioning",
       "grafana.app/managerId": "default",
-      "grafana.app/sourceChecksum": "13b04eae0ed52f7d834e8148e52563b3",
+      "grafana.app/sourceChecksum": "b1803b2ed4bb786b1cc16897ed9e7dc0",
       "grafana.app/sourcePath": "/var/lib/grafana/dashboards/cortexbrain-dashboard.json",
-      "grafana.app/sourceTimestamp": "1796033734000",
+      "grafana.app/sourceTimestamp": "1796047217000",
+      "grafana.app/updatedBy": "access-policy:service",
+      "grafana.app/updatedTimestamp": "2026-11-30T14:00:22Z",
       "grafana.app/folder": ""
     }
   },
@@ -151,8 +153,8 @@
                       "group": "prometheus",
                       "kind": "DataQuery",
                       "spec": {
-                        "editorMode": "builder",
-                        "expr": "sum by(command) (rate(cortexbrain_events_total[1m]))",
+                        "editorMode": "code",
+                        "expr": "sum by(command) (rate(cortexbrain_events_total{command!=\"\"}[1m]))",
                         "legendFormat": "__auto",
                         "range": true
                       },
@@ -272,8 +274,8 @@
                       "group": "prometheus",
                       "kind": "DataQuery",
                       "spec": {
-                        "editorMode": "builder",
-                        "expr": "sum by(command) (rate(cortexbrain_cpu_bytes_alloc[10m]))",
+                        "editorMode": "code",
+                        "expr": "sum by(command) (rate(cortexbrain_cpu_bytes_alloc{command!=\"\"}[1m]))",
                         "legendFormat": "__auto",
                         "range": true
                       },
@@ -393,8 +395,8 @@
                       "group": "prometheus",
                       "kind": "DataQuery",
                       "spec": {
-                        "editorMode": "builder",
-                        "expr": "group by(command) (cortexbrain_enter_mem_alloc)",
+                        "editorMode": "code",
+                        "expr": "group by(command) (rate(cortexbrain_enter_mem_alloc{command!=\"\"}[1m]))",
                         "legendFormat": "__auto",
                         "range": true
                       },
@@ -467,7 +469,8 @@
                         "value": 80
                       }
                     ]
-                  }
+                  },
+                  "unit": "Bps"
                 },
                 "overrides": []
               },
@@ -513,8 +516,8 @@
                       "group": "prometheus",
                       "kind": "DataQuery",
                       "spec": {
-                        "editorMode": "builder",
-                        "expr": "sum by(command) (rate(cortexbrain_mem_alloc_events_total[1m]))",
+                        "editorMode": "code",
+                        "expr": "sum by(command) (rate(cortexbrain_mem_alloc_events_total{command!=\"\"}[1m]))",
                         "legendFormat": "__auto",
                         "range": true
                       },
@@ -754,7 +757,7 @@
                     "hidden": false,
                     "query": {
                       "datasource": {
-                        "name": "prometheus"
+                        "name": "PBFA97CFB590B2093"
                       },
                       "group": "prometheus",
                       "kind": "DataQuery",
@@ -850,7 +853,7 @@
                     "hidden": false,
                     "query": {
                       "datasource": {
-                        "name": "prometheus"
+                        "name": "PBFA97CFB590B2093"
                       },
                       "group": "prometheus",
                       "kind": "DataQuery",
@@ -947,7 +950,7 @@
                     "hidden": false,
                     "query": {
                       "datasource": {
-                        "name": "prometheus"
+                        "name": "PBFA97CFB590B2093"
                       },
                       "group": "prometheus",
                       "kind": "DataQuery",
@@ -1043,7 +1046,7 @@
                     "hidden": false,
                     "query": {
                       "datasource": {
-                        "name": "prometheus"
+                        "name": "PBFA97CFB590B2093"
                       },
                       "group": "prometheus",
                       "kind": "DataQuery",
@@ -1164,7 +1167,7 @@
                     "hidden": false,
                     "query": {
                       "datasource": {
-                        "name": "prometheus"
+                        "name": "PBFA97CFB590B2093"
                       },
                       "group": "prometheus",
                       "kind": "DataQuery",
@@ -1185,7 +1188,7 @@
                     "hidden": false,
                     "query": {
                       "datasource": {
-                        "name": "prometheus"
+                        "name": "PBFA97CFB590B2093"
                       },
                       "group": "prometheus",
                       "kind": "DataQuery",
@@ -1207,7 +1210,7 @@
                     "hidden": false,
                     "query": {
                       "datasource": {
-                        "name": "prometheus"
+                        "name": "PBFA97CFB590B2093"
                       },
                       "group": "prometheus",
                       "kind": "DataQuery",
@@ -1380,7 +1383,7 @@
                     "hidden": false,
                     "query": {
                       "datasource": {
-                        "name": "prometheus"
+                        "name": "PBFA97CFB590B2093"
                       },
                       "group": "prometheus",
                       "kind": "DataQuery",
@@ -1501,7 +1504,7 @@
                     "hidden": false,
                     "query": {
                       "datasource": {
-                        "name": "prometheus"
+                        "name": "PBFA97CFB590B2093"
                       },
                       "group": "prometheus",
                       "kind": "DataQuery",
@@ -1622,7 +1625,7 @@
                     "hidden": false,
                     "query": {
                       "datasource": {
-                        "name": "prometheus"
+                        "name": "PBFA97CFB590B2093"
                       },
                       "group": "prometheus",
                       "kind": "DataQuery",
@@ -1743,7 +1746,7 @@
                     "hidden": false,
                     "query": {
                       "datasource": {
-                        "name": "prometheus"
+                        "name": "PBFA97CFB590B2093"
                       },
                       "group": "prometheus",
                       "kind": "DataQuery",
@@ -1848,7 +1851,7 @@
                     "hidden": false,
                     "query": {
                       "datasource": {
-                        "name": "prometheus"
+                        "name": "PBFA97CFB590B2093"
                       },
                       "group": "prometheus",
                       "kind": "DataQuery",
@@ -1969,7 +1972,7 @@
                     "hidden": false,
                     "query": {
                       "datasource": {
-                        "name": "prometheus"
+                        "name": "PBFA97CFB590B2093"
                       },
                       "group": "prometheus",
                       "kind": "DataQuery",
