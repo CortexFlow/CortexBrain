@@ -5,8 +5,8 @@
     "name": "cortexbrain-main",
     "namespace": "default",
     "uid": "5463e89e-67c8-4040-90c8-3d6413d321ef",
-    "resourceVersion": "1796045901978005",
-    "generation": 6,
+    "resourceVersion": "1796046020440006",
+    "generation": 7,
     "creationTimestamp": "2026-11-30T13:18:14Z",
     "labels": {
       "grafana.app/deprecatedInternalID": "1692731597402112"
@@ -15,11 +15,11 @@
       "grafana.app/createdBy": "access-policy:service",
       "grafana.app/managedBy": "classic-file-provisioning",
       "grafana.app/managerId": "default",
-      "grafana.app/sourceChecksum": "7552a96c56c8aa3bf401c231ef07c255",
+      "grafana.app/sourceChecksum": "2e5512a22d87f89f1e4ef4f2741bd194",
       "grafana.app/sourcePath": "/var/lib/grafana/dashboards/cortexbrain-dashboard.json",
-      "grafana.app/sourceTimestamp": "1796045896000",
+      "grafana.app/sourceTimestamp": "1796046015000",
       "grafana.app/updatedBy": "access-policy:service",
-      "grafana.app/updatedTimestamp": "2026-11-30T13:38:21Z",
+      "grafana.app/updatedTimestamp": "2026-11-30T13:40:20Z",
       "grafana.app/folder": ""
     }
   },
@@ -153,8 +153,8 @@
                       "group": "prometheus",
                       "kind": "DataQuery",
                       "spec": {
-                        "editorMode": "builder",
-                        "expr": "sum by(command) (rate(cortexbrain_events_total[1m]))",
+                        "editorMode": "code",
+                        "expr": "sum by(command) (rate(cortexbrain_events_total{command!=\"\"}[1m]))",
                         "legendFormat": "__auto",
                         "range": true
                       },
@@ -274,8 +274,8 @@
                       "group": "prometheus",
                       "kind": "DataQuery",
                       "spec": {
-                        "editorMode": "builder",
-                        "expr": "sum by(command) (rate(cortexbrain_cpu_bytes_alloc[10m]))",
+                        "editorMode": "code",
+                        "expr": "sum by(command) (rate(cortexbrain_cpu_bytes_alloc{command!=\"\"}[1m]))",
                         "legendFormat": "__auto",
                         "range": true
                       },
@@ -396,7 +396,7 @@
                       "kind": "DataQuery",
                       "spec": {
                         "editorMode": "builder",
-                        "expr": "group by(command) (cortexbrain_enter_mem_alloc)",
+                        "expr": "group by(command) (rate(cortexbrain_enter_mem_alloc[1m]))",
                         "legendFormat": "__auto",
                         "range": true
                       },
@@ -469,7 +469,8 @@
                         "value": 80
                       }
                     ]
-                  }
+                  },
+                  "unit": "Bps"
                 },
                 "overrides": []
               },
