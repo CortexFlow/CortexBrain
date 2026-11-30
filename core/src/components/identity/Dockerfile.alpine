@@ -1,0 +1,63 @@
+# Build this Dockerfile from the `core` directory as context:
+# docker build -f src/components/identity/Dockerfile -t alpine-cf-identity:0.0.1 \
+#   --provenance=false --sbom=false .
+
+# ==============================================================================
+# PHASE 1: Build the eBPF bytecode (Kernel-space)
+# ==============================================================================
+FROM rust:1.99-alpine AS ebpf-builder
+
+RUN apk update && apk add \
+    clang \
+    clang-dev \
+    clang20-libclang \
+    llvm22 \
+    bpftool \
+    rust-bindgen
+
+RUN cargo install --locked bpf-linker@0.10.4
+RUN rustup toolchain install nightly-2026-08-05 --component rust-src
+
+WORKDIR /usr/src/app
+COPY . .
+
+RUN bpftool btf dump file /sys/kernel/btf/vmlinux format c > src/components/conntracker/vmlinux.h \
+    && bindgen src/components/conntracker/vmlinux.h \
+        -o src/components/conntracker/src/bindings.rs \
+        --use-core \
+        --allowlist-type 'sk_buff' \
+        --opaque-type 'ieee80211_sband_iftype_data'
+
+RUN cargo +nightly-2026-08-05 build -Z build-std=core --target bpfel-unknown-none --release -p conntracker
+
+
+# ==============================================================================
+# PHASE 2: Build the Main Identity Service Application (User-space)
+# ==============================================================================
+FROM rust:1.99-alpine AS app-builder
+
+RUN apk update && apk add musl-dev
+
+WORKDIR /usr/src/app
+COPY . .
+
+RUN cargo build --release -p cortexflow_identity
+
+# ==============================================================================
+# PHASE 3: Final minimal image (Production Runtime)
+# ==============================================================================
+FROM alpine:3.24
+
+RUN apk update && apk add \
+    libgcc \
+    ca-certificates
+
+WORKDIR /usr/src/cortexbrain-identity-service
+
+COPY --from=app-builder /usr/src/app/target/release/cortexflow_identity /usr/local/bin/cortexflow-identity-service
+COPY --from=ebpf-builder /usr/src/app/target/bpfel-unknown-none/release/conntracker /usr/src/cortexbrain-identity-service/conntracker
+
+ENV BPF_PATH="/usr/src/cortexbrain-identity-service/conntracker"
+ENV PIN_MAP_PATH="/sys/fs/bpf/maps"
+
+CMD ["cortexflow-identity-service"]
