@@ -23,7 +23,7 @@ RUN bpftool btf dump file /sys/kernel/btf/vmlinux format c > src/components/metr
         -o src/components/metrics_tracer/src/bindings.rs \
     && sed -i 's/ pub gen :/ pub r#gen :/g' src/components/metrics_tracer/src/bindings.rs
 
-RUN cargo +nighly  build -Z build-std=core --target bpfel-unknown-none --release -p metrics_tracer
+RUN cargo +nightly build -Z build-std=core --target bpfel-unknown-none --release -p metrics_tracer
 
 # ==============================================================================
 # PHASE 2: Build the Main Metrics Service Application (User-space)
