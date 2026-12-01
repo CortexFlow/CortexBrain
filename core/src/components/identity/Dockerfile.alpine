@@ -15,7 +15,7 @@ RUN apk update && apk add \
     bpftool \
     rust-bindgen
 
-RUN cargo install --locked bpf-linker@0.10.4
+RUN RUSTFLAGS="-C target-feature=-crt-static" cargo install --locked bpf-linker@0.10.4
 RUN rustup toolchain install nightly-2026-08-05 --component rust-src
 
 WORKDIR /usr/src/app
