@@ -6,7 +6,8 @@ use std::time::Duration;
 use std::{collections::BTreeMap, process::Command, result::Result::Ok};
 
 use colored::Colorize;
-use kube::core::ErrorResponse;
+use kube::core::Status;
+use kube::core::response::StatusSummary::Failure;
 use serde::Serialize;
 
 use k8s_openapi::api::core::v1::ConfigMap;
@@ -243,12 +244,14 @@ pub async fn read_configs() -> Result<Vec<String>, CliError> {
 
             Ok(Vec::new()) //in case the key fails
         }
-        Err(e) => Err(CliError::ClientError(kube::Error::Api(ErrorResponse {
-            status: "failed".to_string(),
+        Err(e) => Err(CliError::ClientError(kube::Error::Api(Box::new(Status {
+            status: Some(Failure),
             message: "Failed to connect to kubernetes client".to_string(),
             reason: e.to_string(),
             code: 404,
-        }))),
+            metadata: None,
+            details: None,
+        })))),
     }
 }
 
@@ -293,22 +296,26 @@ pub async fn create_config_file(config_struct: MetadataConfigFile) -> Result<(),
                     println!("Configmap created successfully");
                 }
                 Err(e) => {
-                    return Err(CliError::ClientError(kube::Error::Api(ErrorResponse {
-                        status: "failed".to_string(),
+                    return Err(CliError::ClientError(kube::Error::Api(Box::new(Status {
+                        status: Some(Failure),
                         message: "Failed to create configmap".to_string(),
                         reason: e.to_string(),
                         code: 404,
-                    })));
+                        metadata: None,
+                        details: None,
+                    }))));
                 }
             }
             Ok(())
         }
-        Err(e) => Err(CliError::ClientError(kube::Error::Api(ErrorResponse {
-            status: "failed".to_string(),
+        Err(e) => Err(CliError::ClientError(kube::Error::Api(Box::new(Status {
+            status: Some(Failure),
             message: "Failed to connect to kubernetes client".to_string(),
             reason: e.to_string(),
             code: 404,
-        }))),
+            metadata: None,
+            details: None,
+        })))),
     }
 }
 
@@ -407,12 +414,14 @@ pub async fn update_configmap(config_struct: MetadataConfigFile) -> Result<(), C
 
             Ok(())
         }
-        Err(e) => Err(CliError::ClientError(kube::Error::Api(ErrorResponse {
-            status: "failed".to_string(),
+        Err(e) => Err(CliError::ClientError(kube::Error::Api(Box::new(Status {
+            status: Some(Failure),
             message: "Failed to connect to kubernetes client".to_string(),
             reason: e.to_string(),
             code: 404,
-        }))),
+            metadata: None,
+            details: None,
+        })))),
     }
 }
 
