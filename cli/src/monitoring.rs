@@ -376,7 +376,7 @@ pub async fn live_otel_http_metrics() -> Result<(), CliError> {
 fn convert_timestamp_to_date(timestamp: u64) -> String {
     Timestamp::from_microsecond(timestamp as i64)
         .map(|dt| dt.to_string())
-        .expect("Cannot convert timestamp to date")
+        .unwrap_or_else(|_| "Cannot convert timestamp to date".to_string())
 }
 
 #[cfg(test)]
