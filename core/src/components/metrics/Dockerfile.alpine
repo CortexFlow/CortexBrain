@@ -3,7 +3,6 @@ FROM rust:1.99-alpine AS ebpf-builder
 RUN apk update && apk add \
     clang \
     clang-dev \
-    clang20-libclang \
     llvm22 \
     bpftool \
     rust-bindgen
