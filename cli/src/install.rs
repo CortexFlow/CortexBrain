@@ -4,7 +4,8 @@ use crate::essential::{BASE_COMMAND, connect_to_client, create_config_file, crea
 use clap::{Args, Subcommand};
 use colored::Colorize;
 use k8s_openapi::api::core::v1::ConfigMap;
-use kube::core::ErrorResponse;
+use kube::core::response::StatusSummary::Failure;
+use kube::core::Status;
 use kube::{Api, Client, Error};
 use std::thread::sleep;
 use std::{process::Command, thread, time::Duration};
@@ -150,12 +151,14 @@ async fn install_cluster_components() -> Result<(), CliError> {
         }
         Err(e) => {
             return {
-                Err(CliError::ClientError(Error::Api(ErrorResponse {
-                    status: "failed".to_string(),
+                Err(CliError::ClientError(Error::Api(Box::new(Status {
+                    status: Some(Failure),
                     message: "Failed to connect to kubernetes client".to_string(),
                     reason: e.to_string(),
                     code: 404,
-                })))
+                    metadata: None,
+                    details: None,
+                }))))
             };
         }
     }
@@ -200,12 +203,14 @@ async fn install_simple_example_component() -> Result<(), CliError> {
         }
         Err(e) => {
             return {
-                Err(CliError::ClientError(Error::Api(ErrorResponse {
-                    status: "failed".to_string(),
+                Err(CliError::ClientError(Error::Api(Box::new(Status {
+                    status: Some(Failure),
                     message: "Failed to connect to kubernetes client".to_string(),
                     reason: e.to_string(),
                     code: 404,
-                })))
+                    metadata: None,
+                    details: None,
+                }))))
             };
         }
     }
@@ -215,12 +220,14 @@ async fn install_simple_example_component() -> Result<(), CliError> {
 pub async fn install_blocklist_configmap() -> Result<(), CliError> {
     match connect_to_client().await {
         Ok(client) => install_blocklist_configmap_with_client(client).await,
-        Err(e) => Err(CliError::ClientError(Error::Api(ErrorResponse {
-            status: "failed".to_string(),
+        Err(e) => Err(CliError::ClientError(Error::Api(Box::new(Status {
+            status: Some(Failure),
             message: "Failed to connect to kubernetes client".to_string(),
             reason: e.to_string(),
             code: 404,
-        }))),
+            metadata: None,
+            details: None,
+        })))),
     }
 }
 
