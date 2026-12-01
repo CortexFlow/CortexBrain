@@ -1,8 +1,8 @@
 use clap::{Args, Subcommand};
 use colored::Colorize;
-use kube::{Error, core::ErrorResponse};
+use kube::{Error, core::Status};
 use std::{process::Command, str};
-
+use kube::core::response::StatusSummary::Failure;
 use crate::errors::CliError;
 use crate::essential::{BASE_COMMAND, connect_to_client};
 use crate::logs::{check_namespace_exists, get_available_namespaces};
@@ -145,24 +145,28 @@ pub async fn list_services(namespace: Option<String>) -> Result<(), CliError> {
                 }
                 Err(err) => {
                     return {
-                        Err(CliError::ClientError(Error::Api(ErrorResponse {
-                            status: "failed".to_string(),
+                        Err(CliError::ClientError(Error::Api(Box::new(Status {
+                            status: Some(Failure),
                             message: "Failed to execute the kubectl command".to_string(),
                             reason: err.to_string(),
                             code: 404,
-                        })))
+                            metadata: None,
+                            details: None,
+                        }))))
                     };
                 }
             }
         }
         Err(e) => {
             return {
-                Err(CliError::ClientError(Error::Api(ErrorResponse {
-                    status: "failed".to_string(),
+                Err(CliError::ClientError(Error::Api(Box::new(Status {
+                    status: Some(Failure),
                     message: "Failed to connect to kubernetes client".to_string(),
                     reason: e.to_string(),
                     code: 404,
-                })))
+                    metadata: None,
+                    details: None,
+                }))))
             };
         }
     }
@@ -254,12 +258,14 @@ pub async fn describe_service(
                         }
                         Err(err) => {
                             return {
-                                Err(CliError::ClientError(Error::Api(ErrorResponse {
-                                    status: "failed".to_string(),
+                                Err(CliError::ClientError(Error::Api(Box::new(Status {
+                                    status: Some(Failure),
                                     message: "Failed to execute the kubectl command ".to_string(),
                                     reason: err.to_string(),
                                     code: 404,
-                                })))
+                                    metadata: None,
+                                    details: None
+                                }))))
                             };
                         }
                     }
@@ -273,12 +279,14 @@ pub async fn describe_service(
         }
         Err(e) => {
             return {
-                Err(CliError::ClientError(Error::Api(ErrorResponse {
-                    status: "failed".to_string(),
+                Err(CliError::ClientError(Error::Api(Box::new(Status {
+                    status: Some(Failure),
                     message: "Failed to connect to kubernetes client".to_string(),
                     reason: e.to_string(),
                     code: 404,
-                })))
+                    metadata: None,
+                    details: None
+                }))))
             };
         }
     }

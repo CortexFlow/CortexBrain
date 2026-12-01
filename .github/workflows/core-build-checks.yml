@@ -2,9 +2,9 @@ name: Core Build Checks
 
 on:
   pull_request:
-    branches: [ main, PreReleaseMain, 0.1.5 ]
+    branches: [main, PreReleaseMain, 0.1.5]
   push:
-    branches: [ main, PreReleaseMain ]
+    branches: [main, PreReleaseMain]
 
 jobs:
   check-common-features:
@@ -32,55 +32,55 @@ jobs:
             args: --all-features
 
     steps:
-    - name: Checkout code
-      uses: actions/checkout@v4
+      - name: Checkout code
+        uses: actions/checkout@v4
 
-    - name: Check cortexbrain-common feature isolation
-      working-directory: core
-      run: cargo check --locked -p cortexbrain-common ${{ matrix.args }}
+      - name: Check cortexbrain-common feature isolation
+        working-directory: core
+        run: cargo check --locked -p cortexbrain-common ${{ matrix.args }}
 
   test-common-contracts:
     name: Test common contracts
     runs-on: ubuntu-latest
 
     steps:
-    - name: Checkout code
-      uses: actions/checkout@v4
+      - name: Checkout code
+        uses: actions/checkout@v4
 
-    - name: Test cortexbrain-common public contracts
-      working-directory: core
-      run: cargo test --locked -p cortexbrain-common --test public_contracts --no-default-features --features network-structs,monitoring-structs
+      - name: Test cortexbrain-common public contracts
+        working-directory: core
+        run: cargo test --locked -p cortexbrain-common --test public_contracts --no-default-features --features network-structs,monitoring-structs
 
-    - name: Test cortexbrain-common OpenTelemetry metrics
-      working-directory: core
-      run: cargo test --locked -p cortexbrain-common --test otel_metrics_contracts --no-default-features --features monitoring-structs
+      - name: Test cortexbrain-common OpenTelemetry metrics
+        working-directory: core
+        run: cargo test --locked -p cortexbrain-common --test otel_metrics_contracts --no-default-features --features monitoring-structs
 
   test-cli:
     name: Test CLI
     runs-on: ubuntu-latest
 
     steps:
-    - name: Checkout code
-      uses: actions/checkout@v4
+      - name: Checkout code
+        uses: actions/checkout@v4
 
-    - name: Install prerequisites
-      run: sudo apt-get install -y protobuf-compiler
+      - name: Install prerequisites
+        run: sudo apt-get install -y protobuf-compiler
 
-    - name: Test CLI
-      working-directory: cli
-      run: cargo test --locked
+      - name: Test CLI
+        working-directory: cli
+        run: cargo test --locked
 
   test-identity:
     name: Test Identity
     runs-on: ubuntu-latest
 
     steps:
-    - name: Checkout code
-      uses: actions/checkout@v4
+      - name: Checkout code
+        uses: actions/checkout@v4
 
-    - name: Test Identity
-      working-directory: core
-      run: cargo test --locked -p cortexflow_identity
+      - name: Test Identity
+        working-directory: core
+        run: cargo test --locked -p cortexflow_identity
 
   test-mcp:
     name: Test MCP
@@ -96,84 +96,84 @@ jobs:
 
   build-core-components:
     runs-on: ubuntu-latest
-    
-    steps:
-    - name: Checkout code
-      uses: actions/checkout@v4
-      
-    - name: Set up Docker Buildx
-      uses: docker/setup-buildx-action@v3
 
-    - name: Build CortexFlow Agent
-      run: |
-        cd core
-        chmod +x agent-api-build.sh
-        echo "🚀 Starting CortexFlow Agent build..."
-        ./agent-api-build.sh || { echo "❌ Agent build failed"; exit 1; }
-        echo "✅ Agent build completed"
-        
-    - name: Build CortexFlow Identity
-      run: |
-        cd core
-        chmod +x identity-build.sh
-        echo "🚀 Starting CortexFlow Identity build..."
-        ./identity-build.sh || { echo "❌ Identity build failed"; exit 1; }
-        echo "✅ Identity build completed"
-
-    - name: Build CortexFlow Metrics
-      run: |
-        cd core
-        chmod +x metrics-build.sh
-        echo "🚀 Starting CortexFlow Metrics build..."
-        ./metrics-build.sh || { echo "❌ Metrics build failed"; exit 1; }
-        echo "✅ Metrics build completed"
-        
-    - name: Verify Docker images were built
-      run: |
-        echo "Listing all Docker images:"
-        docker images
-        echo "Checking for core component images..."
-        
-        # Check cortexflow-agent
-        if docker images | grep -q "cortexflow-agent"; then
-          echo "✅ cortexflow-agent image found"
-        else
-          echo "❌ cortexflow-agent image not found"
-          exit 1
-        fi
-        
-        # Check identity
-        if docker images | grep -q "identity"; then
-          echo "✅ identity image found" 
-        else
-          echo "❌ identity image not found"
-          exit 1
-        fi
-        
-        # Check metrics
-        if docker images | grep -q "metrics"; then
-          echo "✅ metrics image found"
-        else
-          echo "❌ metrics image not found"
-          exit 1
-        fi
-        
-    - name: Verify builds completed successfully
-      run: |
-        echo "All Docker builds completed successfully!"
-        echo "CI pipeline focuses on build verification, not tests"
-        
-    - name: Cleanup build artifacts
-      run: |
-        docker system prune -f
-    
-  build-metrics-alpine:
-    runs-on : ubuntu-latest
-    
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
-      
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build CortexFlow Agent
+        run: |
+          cd core
+          chmod +x agent-api-build.sh
+          echo "🚀 Starting CortexFlow Agent build..."
+          ./agent-api-build.sh || { echo "❌ Agent build failed"; exit 1; }
+          echo "✅ Agent build completed"
+
+      - name: Build CortexFlow Identity
+        run: |
+          cd core
+          chmod +x identity-build.sh
+          echo "🚀 Starting CortexFlow Identity build..."
+          ./identity-build.sh || { echo "❌ Identity build failed"; exit 1; }
+          echo "✅ Identity build completed"
+
+      - name: Build CortexFlow Metrics
+        run: |
+          cd core
+          chmod +x metrics-build.sh
+          echo "🚀 Starting CortexFlow Metrics build..."
+          ./metrics-build.sh || { echo "❌ Metrics build failed"; exit 1; }
+          echo "✅ Metrics build completed"
+
+      - name: Verify Docker images were built
+        run: |
+          echo "Listing all Docker images:"
+          docker images
+          echo "Checking for core component images..."
+
+          # Check cortexflow-agent
+          if docker images | grep -q "cortexflow-agent"; then
+            echo "✅ cortexflow-agent image found"
+          else
+            echo "❌ cortexflow-agent image not found"
+            exit 1
+          fi
+
+          # Check identity
+          if docker images | grep -q "identity"; then
+            echo "✅ identity image found" 
+          else
+            echo "❌ identity image not found"
+            exit 1
+          fi
+
+          # Check metrics
+          if docker images | grep -q "metrics"; then
+            echo "✅ metrics image found"
+          else
+            echo "❌ metrics image not found"
+            exit 1
+          fi
+
+      - name: Verify builds completed successfully
+        run: |
+          echo "All Docker builds completed successfully!"
+          echo "CI pipeline focuses on build verification, not tests"
+
+      - name: Cleanup build artifacts
+        run: |
+          docker system prune -f
+
+  build-metrics-alpine:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
@@ -184,7 +184,26 @@ jobs:
           echo "🚀 Starting CortexFlow Metrics build..."
           ./metrics-build-alpine.sh || { echo "❌ Metrics build failed"; exit 1; }
           echo "✅ Metrics build completed"
-      
+
       - name: Cleanup artifacts
         run: docker system prune -f
-    
+  build-identity-alpine:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build identity image(alpine)
+        run: |
+          cd core
+          chmod +x identity-build-alpine.sh
+          echo "🚀 Starting CortexFlow Identity build..."
+          ./identity-build-alpine.sh || { echo "❌ Identity build failed"; exit 1; }
+          echo "✅ Identity build completed"
+
+      - name: Cleanup artifacts
+        run: docker system prune -f

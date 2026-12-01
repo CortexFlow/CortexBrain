@@ -8,6 +8,8 @@ services:
     pid: host
     init: true
     command: ["/usr/local/bin/cortexflow-metrics"]
+    depends_on:
+      - cortexflow-identity
     environment:
       - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4317
       - OTEL_EXPORTER_OTLP_PROTOCOL=grpc
@@ -74,31 +76,7 @@ services:
     networks:
       - cortexflow
     depends_on:
-      #      - cortexflow-identity
       - cortexflow-metrics
-
-  nvidia-dcgm:
-    image: nvidia/dcgm-exporter:4.8.4
-    container_name: nvidia-dcgm
-    deploy:
-      resources:
-        reservations:
-          devices:
-            - driver: nvidia
-              count: all
-              capabilities: [gpu]
-    cap_add:
-      - SYS_ADMIN
-    depends_on:
-      - cortexflow-metrics
-    restart: always
-    gpus: all
-    ports:
-      - "9400:9400"
-    networks:
-      - cortexflow
-    
-
 
   prometheus:
     image: prom/prometheus:v3.13.3
@@ -108,6 +86,7 @@ services:
       - "--config.file=/etc/prometheus/prometheus.yml"
       - "--storage.tsdb.path=/prometheus"
       - "--web.enable-lifecycle"
+      - "--web.enable-admin-api" # useful to delete series from the tsdb
     ports:
       - "9090:9090"
     volumes:
@@ -116,6 +95,20 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock
     networks:
       - cortexflow
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "promtool",
+          "check",
+          "healthy",
+          "--url=http://localhost:9090/",
+        ]
+      interval: 10s
+      timeout: 30s
+      retries: 5
+      start_period: 40s
+    restart: on-failure
     depends_on:
       - otel-collector
 
@@ -137,8 +130,10 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock
     networks:
       - cortexflow
+    restart: on-failure
     depends_on:
-      - prometheus
+      prometheus:
+        condition: service_healthy
 
 networks:
   cortexflow:

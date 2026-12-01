@@ -1,10 +1,11 @@
 use colored::Colorize;
+use kube::core::response::StatusSummary::Failure;
 use std::io::stdin;
 
 use crate::command_runner::{CommandRunner, RealCommandRunner};
 use crate::errors::CliError;
 use crate::essential::{BASE_COMMAND, connect_to_client};
-use kube::{Error, core::ErrorResponse};
+use kube::{Error, core::Status};
 
 //docs:
 //
@@ -42,12 +43,14 @@ pub async fn uninstall() -> Result<(), CliError> {
         }
         Err(e) => {
             return {
-                Err(CliError::ClientError(Error::Api(ErrorResponse {
-                    status: "failed".to_string(),
+                Err(CliError::ClientError(Error::Api(Box::new(Status {
+                    status: Some(Failure),
                     message: "Failed to connect to kubernetes client".to_string(),
                     reason: e.to_string(),
                     code: 404,
-                })))
+                    metadata: None,
+                    details: None,
+                }))))
             };
         }
     }
@@ -83,12 +86,14 @@ async fn uninstall_all() -> Result<(), CliError> {
         }
         Err(e) => {
             return {
-                Err(CliError::ClientError(Error::Api(ErrorResponse {
-                    status: "failed".to_string(),
+                Err(CliError::ClientError(Error::Api(Box::new(Status {
+                    status: Some(Failure),
                     message: "Failed to connect to kubernetes client".to_string(),
                     reason: e.to_string(),
                     code: 404,
-                })))
+                    metadata: None,
+                    details: None,
+                }))))
             };
         }
     }
@@ -140,12 +145,14 @@ async fn uninstall_component(component_type: &str, component: &str) -> Result<()
         }
         Err(e) => {
             return {
-                Err(CliError::ClientError(Error::Api(ErrorResponse {
-                    status: "failed".to_string(),
+                Err(CliError::ClientError(Error::Api(Box::new(Status {
+                    status: Some(Failure),
                     message: "Failed to connect to kubernetes client".to_string(),
                     reason: e.to_string(),
                     code: 404,
-                })))
+                    metadata: None,
+                    details: None,
+                }))))
             };
         }
     }

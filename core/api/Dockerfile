@@ -1,7 +1,7 @@
 # ==============================================================================
 # PHASE 1: Build the eBPF bytecode (Kernel-space Connection Tracker)
 # ==============================================================================
-FROM rust:1.90 AS ebpf-builder
+FROM rust:1.99 AS ebpf-builder
 
 RUN apt-get update && apt-get install -y \
     clang \
@@ -32,7 +32,7 @@ RUN cargo +nightly build -Z build-std=core --target bpfel-unknown-none --release
 # ==============================================================================
 # PHASE 2: Build the Userspace Binaries (agent-api & cortexflow_identity)
 # ==============================================================================
-FROM rust:1.90 AS app-builder
+FROM rust:1.99 AS app-builder
 
 # Install system dependencies including protoc for gRPC/Protobuf generation
 RUN apt-get update && apt-get install -y \
