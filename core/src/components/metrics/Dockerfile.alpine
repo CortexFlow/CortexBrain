@@ -35,7 +35,7 @@ RUN apk update && apk add musl-dev
 WORKDIR /usr/src/app
 COPY . .
 
-RUN RUSTFLAGS="-C target-feature=-crt-static"  cargo +nightly-2026-08-05 build --release -p cortexflow-metrics
+RUN cargo build --release -p cortexflow-metrics
 
 # ==============================================================================
 # PHASE 3: Final minimal image (Production Runtime)
