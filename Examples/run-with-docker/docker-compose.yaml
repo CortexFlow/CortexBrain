@@ -70,7 +70,6 @@ services:
       - GOMEMLIMIT=1600MiB
     volumes:
       - ./otel-collector-config.yaml:/conf/otel-collector-config.yaml:ro
-      - /var/run/docker.sock:/var/run/docker.sock
     networks:
       - cortexflow
     depends_on:
@@ -90,7 +89,6 @@ services:
     volumes:
       - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus-data:/prometheus
-      - /var/run/docker.sock:/var/run/docker.sock
     networks:
       - cortexflow
     healthcheck:
@@ -125,7 +123,6 @@ services:
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
       - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
       - grafana-data:/var/lib/grafana
-      - /var/run/docker.sock:/var/run/docker.sock
     networks:
       - cortexflow
     restart: on-failure
