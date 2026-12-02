@@ -17,42 +17,9 @@ spec:
     spec:
       hostPID: true
       hostNetwork: true
-      initContainers:
-        - name: bpf-map-permissions
-          image: ubuntu:24.04
-          command: ["/bin/bash","-c"]
-          args: 
-            - |
-              echo "mounting the bpf path "
-              mount -t bpf bpf /sys/fs/bpf
-              
-              echo "checking permissions"
-              ls -ld /sys/fs/bpf
-          volumeMounts:
-            - name: bpf
-              mountPath: /sys/fs/bpf
-              mountPropagation: Bidirectional
-              readOnly: false
-            - name: kernel-dev
-              mountPath: /lib/modules
-              readOnly: false
-            - name: cgroup
-              mountPath: /sys/fs/cgroup
-              readOnly: true
-          securityContext:
-              runAsUser: 0
-              privileged: true
-              allowPrivilegeEscalation: true
-              capabilities:
-                add:
-                  - SYS_ADMIN
-                  - NET_ADMIN
-                  - SYS_RESOURCE
-                  - BPF
-                  - SYS_PTRACE 
       containers:
         - name: identity
-          image: ghcr.io/cortexflow/identity:latest
+          image: lorenzotettamanti/cortexflow-identity:lru-update2
           command: ["/bin/bash", "-c"]
           args:
             - |
@@ -97,37 +64,6 @@ spec:
             - name: cgroup
               mountPath: /sys/fs/cgroup
               readOnly: true
-          securityContext:
-            privileged: true
-            allowPrivilegeEscalation: true
-            capabilities:
-              add:
-                - SYS_ADMIN
-                - NET_ADMIN
-                - SYS_RESOURCE
-                - BPF
-                - SYS_PTRACE
-        - name: bpftool-control-manager
-          image: danielpacak/bpftool-runner:latest
-          command: ["/bin/bash", "-c","sleep infinity"]
-          volumeMounts:
-            - name: bpf
-              mountPath: /sys/fs/bpf
-              mountPropagation: Bidirectional
-              readOnly: false
-            - name: kernel-dev
-              mountPath: /lib/modules
-              readOnly: false
-            - name: cgroup
-              mountPath: /sys/fs/cgroup
-              readOnly: true
-          resources:
-            limits:
-              cpu: "1"
-              memory: "200Mi"
-            requests:
-              cpu: "1"
-              memory: "100Mi"
           securityContext:
             privileged: true
             allowPrivilegeEscalation: true
