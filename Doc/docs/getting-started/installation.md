@@ -83,5 +83,5 @@ For RedHat/CentOS/Fedora based distributions you can copy and paste the followin
    ```
 - Install the core components using cfcli:
    ```bash
-      cfcli install 
+      cfcli install cortexflow
    ```
