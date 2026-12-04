@@ -621,14 +621,14 @@ dependencies = [
 
 [[package]]
 name = "cortexflow_identity"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "anyhow",
  "aya 0.13.1",
  "bytemuck",
  "bytemuck_derive",
  "bytes",
- "cortexbrain-common 0.1.5",
+ "cortexbrain-common 0.1.5 (registry+https://github.com/rust-lang/crates.io-index)",
  "k8s-openapi",
  "kube",
  "nix",
