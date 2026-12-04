@@ -528,7 +528,33 @@ checksum = "7f8f80099a98041a3d1622845c271458a2d73e688351bf3cb999266764b81d48"
 
 [[package]]
 name = "cortexbrain-common"
-version = "0.1.4"
+version = "0.1.5"
+dependencies = [
+ "anyhow",
+ "aya 0.13.1",
+ "bytemuck",
+ "bytemuck_derive",
+ "bytes",
+ "k8s-openapi",
+ "kube",
+ "lru",
+ "opentelemetry",
+ "opentelemetry-appender-tracing",
+ "opentelemetry-otlp",
+ "opentelemetry-stdout",
+ "opentelemetry_sdk",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
+name = "cortexbrain-common"
+version = "0.1.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f1703f8863a43421d3ac0a4ad7005bb8e21c1860c17986230c54bab20dffc5f7"
 dependencies = [
  "anyhow",
  "aya 0.13.1",
@@ -552,14 +578,14 @@ dependencies = [
 
 [[package]]
 name = "cortexflow-metrics"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "anyhow",
  "aya 0.13.1",
  "aya-log",
  "bytemuck",
  "bytes",
- "cortexbrain-common",
+ "cortexbrain-common 0.1.5 (registry+https://github.com/rust-lang/crates.io-index)",
  "libc",
  "nix",
  "opentelemetry",
@@ -579,7 +605,7 @@ dependencies = [
  "bytemuck",
  "bytemuck_derive",
  "chrono",
- "cortexbrain-common",
+ "cortexbrain-common 0.1.5",
  "prost",
  "reqwest",
  "tokio",
@@ -602,7 +628,7 @@ dependencies = [
  "bytemuck",
  "bytemuck_derive",
  "bytes",
- "cortexbrain-common",
+ "cortexbrain-common 0.1.5",
  "k8s-openapi",
  "kube",
  "nix",
