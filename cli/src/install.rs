@@ -4,26 +4,11 @@ use crate::essential::{BASE_COMMAND, connect_to_client, create_config_file, crea
 use clap::{Args, Subcommand};
 use colored::Colorize;
 use k8s_openapi::api::core::v1::ConfigMap;
-use kube::core::response::StatusSummary::Failure;
 use kube::core::Status;
+use kube::core::response::StatusSummary::Failure;
 use kube::{Api, Client, Error};
 use std::thread::sleep;
 use std::{process::Command, thread, time::Duration};
-
-// docs:
-//
-// Custom enum definition:
-// InstallationType:
-//      - used to pass installation files. Can be used for:
-//          - Install components by passing a Vec<String> containing the components urls
-//          - Install a simple-example by passing the component url (String)
-//
-//
-
-enum InstallationType {
-    Components(Vec<String>),
-    SimpleExample(String),
-}
 
 // docs:
 //
@@ -37,11 +22,6 @@ pub enum InstallCommands {
         about = "Install all the CortexBrain core components"
     )]
     All,
-    #[command(
-        name = "simple-example",
-        about = "Deploys a simple example contained in deploy-test-pod.yaml"
-    )]
-    TestPods,
     #[command(name = "blocklist", about = "Install or Repair blocklist configmap")]
     Blocklist,
 }
@@ -85,21 +65,6 @@ pub async fn install_cortexflow() -> Result<(), CliError> {
     Ok(())
 }
 
-// docs:
-//
-// main cortexflow installation function to install the examples:
-// This function installs the demostration examples
-
-pub async fn install_simple_example() -> Result<(), CliError> {
-    println!(
-        "{} {}",
-        "=====>".blue().bold(),
-        "Installing simple example".white()
-    );
-    install_simple_example_component().await?;
-    Ok(())
-}
-
 //docs:
 //
 // This function manages the installation of the cortexflow cluster components
@@ -119,81 +84,25 @@ async fn install_cluster_components() -> Result<(), CliError> {
                 "=====>".blue().bold(),
                 "Copying installation files".white()
             );
-            download_installation_files(
-                InstallationType::Components(
-                    vec![
-                        "https://raw.githubusercontent.com/CortexFlow/CortexBrain/refs/heads/main/core/src/testing/configmap-role.yaml".to_string(),
-                        "https://raw.githubusercontent.com/CortexFlow/CortexBrain/refs/heads/main/core/src/testing/rolebinding.yaml".to_string(),
-                        "https://raw.githubusercontent.com/CortexFlow/CortexBrain/refs/heads/main/core/src/testing/cortexflow-rolebinding.yaml".to_string(),
-                        "https://raw.githubusercontent.com/CortexFlow/CortexBrain/refs/heads/main/core/src/testing/identity.yaml".to_string(),
-                        "https://raw.githubusercontent.com/CortexFlow/CortexBrain/refs/heads/main/core/src/testing/agent.yaml".to_string(),
-                        "https://raw.githubusercontent.com/CortexFlow/CortexBrain/refs/heads/main/core/src/testing/metrics.yaml".to_string()
-                    ]
-                )
-            )?;
+            download_installation_files(vec![
+                "https://raw.githubusercontent.com/CortexFlow/CortexBrain/refs/heads/0.1.5/Examples/minikube/configmap-role.yaml".to_string(),
+                "https://raw.githubusercontent.com/CortexFlow/CortexBrain/refs/heads/0.1.5/Examples/minikube/rolebinding.yaml".to_string(),
+                "https://raw.githubusercontent.com/CortexFlow/CortexBrain/refs/heads/0.1.5/Examples/minikube/cortexflow-rolebinding.yaml".to_string(),
+                "https://raw.githubusercontent.com/CortexFlow/CortexBrain/refs/heads/0.1.5/Examples/minikube/identity.yaml".to_string(),
+                "https://raw.githubusercontent.com/CortexFlow/CortexBrain/refs/heads/0.1.5/Examples/minikube/metrics.yaml".to_string(),
+                "https://raw.githubusercontent.com/CortexFlow/CortexBrain/refs/heads/0.1.5/Examples/minikube/agent.yaml".to_string()
+            ])?;
             thread::sleep(Duration::from_secs(1));
             install_components("cortexbrain")?;
             println!("\n");
-            rm_installation_files(InstallationType::Components(vec![
+            rm_installation_files(vec![
                 "configmap-role.yaml".to_string(),
                 "rolebinding.yaml".to_string(),
                 "cortexflow-rolebinding.yaml".to_string(),
                 "identity.yaml".to_string(),
                 "metrics.yaml".to_string(),
                 "agent.yaml".to_string(),
-            ]))?;
-            println!(
-                "{} {}",
-                "=====>".blue().bold(),
-                "installation completed".white()
-            );
-            Ok(())
-        }
-        Err(e) => {
-            return {
-                Err(CliError::ClientError(Error::Api(Box::new(Status {
-                    status: Some(Failure),
-                    message: "Failed to connect to kubernetes client".to_string(),
-                    reason: e.to_string(),
-                    code: 404,
-                    metadata: None,
-                    details: None,
-                }))))
-            };
-        }
-    }
-}
-
-//docs:
-//
-// This function manages the installation of the examples
-// Steps:
-//      - Connects to kubernetes client
-//      - Copies examples files from the offcial github repository
-//      - Executes the install_example function
-//      - Executes the rm_example_installation_file to remove the temporary installation files
-//
-// Returns an CliError if something fails
-
-async fn install_simple_example_component() -> Result<(), CliError> {
-    match connect_to_client().await {
-        Ok(_) => {
-            println!(
-                "{} {}",
-                "=====>".blue().bold(),
-                "Copying installation files".white()
-            );
-            download_installation_files(
-                InstallationType::SimpleExample(
-                    "https://raw.githubusercontent.com/CortexFlow/CortexBrain/refs/heads/feature/ebpf-core/core/src/testing/deploy-test-pod.yaml".to_string()
-                )
-            )?;
-            thread::sleep(Duration::from_secs(1));
-            install_components("simple-example")?;
-            println!("\n");
-            rm_installation_files(InstallationType::SimpleExample(
-                "deploy-test-pod.yaml".to_string(),
-            ))?;
+            ])?;
             println!(
                 "{} {}",
                 "=====>".blue().bold(),
@@ -350,26 +259,6 @@ fn install_components_with(
             apply_component_with(runner, component)?;
             i = i + 1;
         }
-    } else if components_type == "simple-example" {
-        let files_to_install = vec!["deploy-test-pod.yaml"];
-        let tot_files = files_to_install.len();
-        let mut i = 1;
-
-        for component in files_to_install {
-            println!(
-                "{} {}{}{}{}{} {} {}",
-                "=====>".blue().bold(),
-                "(",
-                i,
-                "/",
-                tot_files,
-                ")",
-                "Applying",
-                component.to_string().green().bold()
-            );
-            apply_component_with(runner, component)?;
-            i = i + 1;
-        }
     } else {
         return Err(CliError::InstallerError {
             reason: "No installation type selected".to_string(),
@@ -414,21 +303,14 @@ fn apply_component_with(runner: &dyn CommandRunner, file: &str) -> Result<(), Cl
 //
 // This is an auxiliary function to download all the installation files
 // Steps:
-//      - Read the Vec<String> containing the file names of the installation files from the InstallationType enum
+//      - Read the Vec<String> containing the urls of the installation files
 //      - Download the corresponding installation files from the github repository
 //
 // Returns an CliError if something fails
 
-fn download_installation_files(installation_files: InstallationType) -> Result<(), CliError> {
-    match installation_files {
-        InstallationType::Components(files) => {
-            for src in files.iter() {
-                download_file(&src)?;
-            }
-        }
-        InstallationType::SimpleExample(file) => {
-            download_file(&file)?;
-        }
+fn download_installation_files(files: Vec<String>) -> Result<(), CliError> {
+    for src in files.iter() {
+        download_file(src)?;
     }
     println!("\n");
     Ok(())
@@ -438,26 +320,19 @@ fn download_installation_files(installation_files: InstallationType) -> Result<(
 //
 // This is an auxiliary function to specifically remove the installation files after the installation
 // Steps:
-//      - Read the Vec<String> containing the file names of the installation files from the InstallationType enum
+//      - Read the Vec<String> containing the file names of the installation files
 //      - Executes the rm_file function for each installation file
 //
 // Returns an CliError if something fails
 
-fn rm_installation_files(file_to_remove: InstallationType) -> Result<(), CliError> {
+fn rm_installation_files(files: Vec<String>) -> Result<(), CliError> {
     println!(
         "{} {}",
         "=====>".blue().bold(),
         "Removing temporary installation files".white()
     );
-    match file_to_remove {
-        InstallationType::Components(files) => {
-            for src in files.iter() {
-                rm_file(&src)?;
-            }
-        }
-        InstallationType::SimpleExample(file) => {
-            rm_file(&file)?;
-        }
+    for src in files.iter() {
+        rm_file(src)?;
     }
 
     Ok(())
@@ -552,7 +427,8 @@ mod tests {
 
     #[test]
     fn test_download_file_with_command_failure() {
-        let runner = crate::command_runner::test_support::StubCommandRunner::failure("404 Not Found");
+        let runner =
+            crate::command_runner::test_support::StubCommandRunner::failure("404 Not Found");
         assert!(download_file_with(&runner, "https://example.com/missing.yaml").is_err());
     }
 
@@ -637,19 +513,17 @@ mod tests {
         // When the configmap already exists no creation attempt is made, so this
         // is safe to exercise end-to-end against the fake client.
         let client = mock_client(http::StatusCode::OK, configmap_found_body());
-        assert!(install_blocklist_configmap_with_client(client).await.is_ok());
+        assert!(
+            install_blocklist_configmap_with_client(client)
+                .await
+                .is_ok()
+        );
     }
 
     #[test]
     fn test_install_components_with_invalid_type() {
         let runner = crate::command_runner::test_support::StubCommandRunner::success("");
         assert!(install_components_with(&runner, "not-a-real-type").is_err());
-    }
-
-    #[test]
-    fn test_install_components_with_simple_example_success() {
-        let runner = crate::command_runner::test_support::StubCommandRunner::success("");
-        assert!(install_components_with(&runner, "simple-example").is_ok());
     }
 
     #[test]
@@ -660,8 +534,9 @@ mod tests {
 
     #[test]
     fn test_install_components_with_apply_failure() {
-        let runner = crate::command_runner::test_support::StubCommandRunner::failure("kubectl error");
-        assert!(install_components_with(&runner, "simple-example").is_err());
+        let runner =
+            crate::command_runner::test_support::StubCommandRunner::failure("kubectl error");
+        assert!(install_components_with(&runner, "cortexbrain").is_err());
     }
 
     #[derive(clap::Parser)]
@@ -677,9 +552,8 @@ mod tests {
     }
 
     #[test]
-    fn test_install_commands_parses_simple_example() {
-        let parsed = InstallCommandsHarness::try_parse_from(["cfcli", "simple-example"]).unwrap();
-        assert!(matches!(parsed.cmd, InstallCommands::TestPods));
+    fn test_install_commands_rejects_simple_example() {
+        assert!(InstallCommandsHarness::try_parse_from(["cfcli", "simple-example"]).is_err());
     }
 
     #[test]
