@@ -19,7 +19,7 @@ spec:
       hostNetwork: true
       containers:
         - name: metrics
-          image: lorenzotettamanti/alpine-cf-metrics:latest
+          image: ghcr.io/cortexflow/alpine-metrics:0.1.2
           command: ["/bin/sh", "-c"]
           args:
             - |
