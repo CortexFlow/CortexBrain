@@ -8,7 +8,7 @@
 CortexFlow provides a command line interface (CLI) to dynamically interact with all the CortexBrain services.
 
 ## **CLI Installation**
-CortexFlow CLI is hosted using cargo package manager. The current vesion is **0.1.2**. The installation comes very easy thanks to cargo install
+CortexFlow CLI is hosted using cargo package manager. The current version is **0.1.5**. The installation comes very easy thanks to cargo install
 
 ```bash
    cargo install cortexflow-cli
