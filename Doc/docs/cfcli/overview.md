@@ -10,10 +10,10 @@ This document describes the available commands and provides a quick reference ta
 ## Setup Commands
 
 - **`cfcli install cortexflow`**  
-  Installs **all** CortexBrain core components.  
+  Installs **all** CortexBrain core components from the manifests in [`Examples/minikube`](https://github.com/CortexFlow/CortexBrain/tree/0.1.5/Examples/minikube).
 
-- **`cfcli install simple-example`**  
-  Installs a demo example defined in [deploy-test-pod.yaml](https://github.com/CortexFlow/CortexBrain/blob/main/core/src/testing/deploy-test-pod.yaml).  
+!!! note
+    `cfcli install simple-example` was removed in 0.1.5 because `deploy-test-pod.yaml` is no longer part of the repository. Use the manifests under [`Examples/minikube`](https://github.com/CortexFlow/CortexBrain/tree/0.1.5/Examples/minikube) for demo deployments.
 
 - **`cfcli uninstall`** 
   Uninstalls **all** CortexBrain components.  
@@ -61,7 +61,6 @@ This document describes the available commands and provides a quick reference ta
 | Command                        | Category             | Description                                                                 |
 |--------------------------------|----------------------|-----------------------------------------------------------------------------|
 | `cfcli install cortexflow`     | Installation         | Installs all CortexBrain core components                                    |
-| `cfcli install simple-example` | Installation         | Installs a demo example from `deploy-test-pod.yaml`                         |
 | `cfcli uninstall`              | Installation         | Uninstalls all CortexBrain components                                       |
 | `cfcli update`                 | CLI Management       | Checks if the CLI version is up to date                                     |
 | `cfcli info`                   | CLI Management       | Displays version, authors, description, and environment metadata            |

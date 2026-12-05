@@ -448,7 +448,9 @@ checksum = "7f8f80099a98041a3d1622845c271458a2d73e688351bf3cb999266764b81d48"
 
 [[package]]
 name = "cortexbrain-common"
-version = "0.1.4"
+version = "0.1.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f1703f8863a43421d3ac0a4ad7005bb8e21c1860c17986230c54bab20dffc5f7"
 dependencies = [
  "anyhow",
  "aya",
