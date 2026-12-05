@@ -15,7 +15,7 @@ struct = []
 enums = []
 
 [dependencies]
-aya = "0.13.1"
+aya = "0.16.0"
 bytes = "1.4"
 tokio = { version = "1.54.1", features = [
     "rt",
