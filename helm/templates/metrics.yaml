@@ -24,7 +24,7 @@ spec:
       containers:
         - name: metrics
           image: "{{ .Values.metrics.image.repository }}:{{ .Values.metrics.image.version }}"
-          command: ["/bin/bash", "-c"]
+          command: ["/bin/sh", "-c"]
           args:
             - |
               echo "Running on kernel $(uname -r)"
