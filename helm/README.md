@@ -50,8 +50,8 @@ This chart installs CortexFlow to a kubernetes cluster, instead of using the cli
 | global.otel.protocol | string | `"grpc"` |  |
 | global.priorityClassName | string | `""` |  |
 | global.tolerations | list | `[]` |  |
-| identity.image.repository | string | `"ghcr.io/cortexflow/identity"` |  |
-| identity.image.version | string | `"latest"` |  |
+| identity.image.repository | string | `"ghcr.io/cortexflow/alpine-identity"` |  |
+| identity.image.version | string | `"0.1.3"` |  |
 | identity.priorityClassName | string | `""` |  |
 | identity.resources.limits.memory | string | `"200Mi"` |  |
 | identity.resources.requests.cpu | string | `"100m"` |  |
@@ -64,8 +64,8 @@ This chart installs CortexFlow to a kubernetes cluster, instead of using the cli
 | identity.securityContext.capabilities.add[4] | string | `"SYS_PTRACE"` |  |
 | identity.securityContext.privileged | bool | `true` |  |
 | identity.tolerations | list | `[]` |  |
-| metrics.image.repository | string | `"ghcr.io/cortexflow/metrics"` |  |
-| metrics.image.version | string | `"latest"` |  |
+| metrics.image.repository | string | `"ghcr.io/cortexflow/alpine-metrics"` |  |
+| metrics.image.version | string | `"0.1.2"` |  |
 | metrics.priorityClassName | string | `""` |  |
 | metrics.resources.limits.cpu | string | `"1"` |  |
 | metrics.resources.limits.memory | string | `"200Mi"` |  |
