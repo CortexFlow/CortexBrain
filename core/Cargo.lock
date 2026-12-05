@@ -605,7 +605,7 @@ dependencies = [
  "bytemuck",
  "bytemuck_derive",
  "chrono",
- "cortexbrain-common 0.1.5",
+ "cortexbrain-common 0.1.5 (registry+https://github.com/rust-lang/crates.io-index)",
  "prost",
  "reqwest",
  "tokio",
