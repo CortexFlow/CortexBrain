@@ -19,8 +19,8 @@ spec:
       hostNetwork: true
       containers:
         - name: identity
-          image: lorenzotettamanti/cortexflow-identity:lru-update2
-          command: ["/bin/bash", "-c"]
+          image: ghcr.io/cortexflow/alpine-identity:0.1.3
+          command: ["/bin/sh", "-c"]
           args:
             - |
               echo "Running on kernel $(uname -r)"
