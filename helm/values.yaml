@@ -33,8 +33,8 @@ agent:
 
 identity:
   image:
-    repository: ghcr.io/cortexflow/identity
-    version: latest
+    repository: ghcr.io/cortexflow/alpine-identity
+    version: 0.1.3
   resources:
     limits:
       memory: "200Mi"
@@ -56,8 +56,8 @@ identity:
 
 metrics:
   image:
-    repository: ghcr.io/cortexflow/metrics
-    version: latest
+    repository: ghcr.io/cortexflow/alpine-metrics
+    version: 0.1.2
   resources:
     limits:
       cpu: "1"
