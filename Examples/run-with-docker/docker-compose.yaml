@@ -1,6 +1,6 @@
 services:
   cortexflow-metrics:
-    image: lorenzotettamanti/alpine-cf-metrics:latest
+    image: ghcr.io/cortexflow/alpine-metrics:0.1.2
     container_name: cortexflow-metrics
     stop_signal: SIGINT
     restart: unless-stopped
@@ -31,7 +31,7 @@ services:
       - cortexflow
 
   cortexflow-identity:
-    image: lorenzotettamanti/cortexflow-identity:lru-update2
+    image: ghcr.io/cortexflow/alpine-identity:0.1.3
     container_name: cortexflow-identity
     stop_signal: SIGINT
     restart: unless-stopped
