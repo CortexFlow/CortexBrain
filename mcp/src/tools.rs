@@ -5,7 +5,7 @@ use anyhow::Result as AnyResult;
 use rmcp::handler::server::ServerHandler;
 use rmcp::handler::server::router::tool::ToolRouter;
 use rmcp::handler::server::wrapper::Parameters;
-use rmcp::model::{Implementation, ServerCapabilities, ServerInfo};
+use rmcp::model::{Implementation, ServerCapabilities, ServerConfig};
 use rmcp::{tool, tool_handler, tool_router};
 use schemars::JsonSchema;
 use serde::Deserialize;
@@ -215,18 +215,17 @@ impl PrometheusTool {
 
 #[tool_handler]
 impl ServerHandler for PrometheusTool {
-    fn get_info(&self) -> ServerInfo {
-        ServerInfo {
-            server_info: Implementation {
-                name: "cortexflow-mcp".to_string(),
-                title: Some("Cortexflow MCP Server".to_string()),
-                version: env!("CARGO_PKG_VERSION").to_string(),
-                ..Default::default()
-            },
-            capabilities: ServerCapabilities::builder()
-                .enable_tools()
-                .build(),
-            ..Default::default()
-        }
+    fn get_info(&self) -> ServerConfig {
+        let mut server_info = Implementation::default();
+        server_info.name = "cortexflow-mcp".to_string();
+        server_info.title = Some("Cortexflow MCP Server".to_string());
+        server_info.version = env!("CARGO_PKG_VERSION").to_string();
+
+        let mut config = ServerConfig::default();
+        config.server_info = server_info;
+        config.capabilities = ServerCapabilities::builder()
+            .enable_tools()
+            .build();
+        config
     }
 }

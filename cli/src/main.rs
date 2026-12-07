@@ -15,7 +15,7 @@ use tracing::debug;
 
 use crate::errors::CliError;
 use crate::essential::{info, update_cli};
-use crate::install::{InstallArgs, InstallCommands, install_cortexflow, install_simple_example};
+use crate::install::{InstallArgs, InstallCommands, install_cortexflow};
 use crate::logs::{LogsArgs, logs_command};
 use crate::monitoring::{
     MonitorArgs, MonitorCommands, list_features, live_otel_http_metrics, monitor_dropped_packets,
@@ -77,9 +77,6 @@ async fn args_parser() -> Result<(), CliError> {
         Some(Commands::Install(installation_args)) => match installation_args.install_cmd {
             InstallCommands::All => {
                 install_cortexflow().await?;
-            }
-            InstallCommands::TestPods => {
-                install_simple_example().await?;
             }
             InstallCommands::Blocklist => {
                 //install or repair blocklist configmap

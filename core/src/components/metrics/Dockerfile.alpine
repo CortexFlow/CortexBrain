@@ -1,15 +1,14 @@
-FROM rust:1.90-alpine AS ebpf-builder
+FROM rust:1.99-alpine AS ebpf-builder
 
 RUN apk update && apk add \
     clang \
     clang-dev \
-    clang20-libclang \
-    llvm \
+    llvm22 \
     bpftool \
     rust-bindgen
 
 RUN RUSTFLAGS="-C target-feature=-crt-static" cargo install --locked bpf-linker@0.10.4 
-RUN rustup toolchain install nightly-2025-08-01 --component rust-src
+RUN rustup toolchain install nightly-2026-08-05 --component rust-src
 
 WORKDIR /usr/src/app
 COPY . .
@@ -23,24 +22,24 @@ RUN bpftool btf dump file /sys/kernel/btf/vmlinux format c > src/components/metr
         -o src/components/metrics_tracer/src/bindings.rs \
     && sed -i 's/ pub gen :/ pub r#gen :/g' src/components/metrics_tracer/src/bindings.rs
 
-RUN cargo +nightly-2025-08-01 build -Z build-std=core --target bpfel-unknown-none --release -p metrics_tracer
+RUN cargo +nightly-2026-08-05 build -Z build-std=core --target bpfel-unknown-none --release -p metrics_tracer
 
 # ==============================================================================
 # PHASE 2: Build the Main Metrics Service Application (User-space)
 # ==============================================================================
-FROM rust:1.90-alpine AS app-builder
+FROM rust:1.99-alpine AS app-builder
 
 RUN apk update && apk add musl-dev
 
 WORKDIR /usr/src/app
 COPY . .
 
-RUN RUSTFLAGS="-C target-feature=-crt-static"  cargo +nightly-2025-08-01 build --release -p cortexflow-metrics
+RUN cargo build --release -p cortexflow-metrics
 
 # ==============================================================================
 # PHASE 3: Final minimal image (Production Runtime)
 # ==============================================================================
-FROM alpine:3.14
+FROM alpine:3.24
 
 RUN apk update && apk add \
     libgcc \

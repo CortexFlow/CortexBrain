@@ -22,8 +22,8 @@ You can see the development stage of every component here:
 
 | **Component**       | **Latest Version**                | **Latest Commit** | **Referring Branch**  |**Related Milestone**
 |---------------------|--------------------------|-------------------|-----------------------|-----------------------|
-| **Identity Service**             | 0.1.1       | [![GitHub last commit](https://img.shields.io/github/last-commit/CortexFlow/CortexBrain?style=flat-square&logo=github&color=success)](https://github.com/CortexFlow/CortexBrain/commits/0.1.5)                 | `0.1.5`         | CortexBrain core v 0.1.0 |
-| **Agent**           |  0.1.1  | [![GitHub last commit](https://img.shields.io/github/last-commit/CortexFlow/CortexBrain?style=flat-square&logo=github&color=success)](https://github.com/CortexFlow/CortexBrain/commits/0.1.5)                 | `0.1.5`        | CortexBrain core v 0.1.0 |
+| **Identity Service**             | 0.1.3       | [![GitHub last commit](https://img.shields.io/github/last-commit/CortexFlow/CortexBrain?style=flat-square&logo=github&color=success)](https://github.com/CortexFlow/CortexBrain/commits/0.1.5)                 | `0.1.5`         | CortexBrain core v 0.1.0 |
+| **Agent**           |  0.1.2  | [![GitHub last commit](https://img.shields.io/github/last-commit/CortexFlow/CortexBrain?style=flat-square&logo=github&color=success)](https://github.com/CortexFlow/CortexBrain/commits/0.1.5)                 | `0.1.5`        | CortexBrain core v 0.1.0 |
 | **CLI**             | 0.1.5       |[![GitHub last commit](https://img.shields.io/github/last-commit/CortexFlow/CortexBrain?style=flat-square&logo=github&color=success)](https://github.com/CortexFlow/CortexBrain/commits/0.1.5)              | `0.1.5`         | CortexBrain CLI v .0.1 |
 
 --- 

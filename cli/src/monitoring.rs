@@ -1,11 +1,12 @@
 //monitoring CLI function for identity service
 use colored::Colorize;
-use k8s_openapi::chrono::DateTime;
-use kube::core::ErrorResponse;
+use k8s_openapi::jiff::Timestamp;
+use kube::core::Status;
 use prost::Message;
 use prost_types::FileDescriptorProto;
 use std::result::Result::Ok;
 use tonic_reflection::pb::v1::server_reflection_response::MessageResponse;
+use kube::core::response::StatusSummary::Failure;
 
 use agent_api::client::{OTEL_COLLECTOR_METRICS_ENDPOINT, connect_to_client, connect_to_server_reflection};
 use agent_api::requests::{
@@ -92,12 +93,14 @@ pub async fn list_features() -> Result<(), CliError> {
             }
         }
         Err(e) => {
-            return Err(CliError::ClientError(kube::Error::Api(ErrorResponse {
-                status: "failed".to_string(),
+            return Err(CliError::ClientError(kube::Error::Api(Box::new(Status {
+                status: Some(Failure),
                 message: "Failed to connect to kubernetes client".to_string(),
                 reason: e.to_string(),
                 code: 404,
-            })));
+                metadata: None,
+                details: None,
+            }))));
         }
     }
     Ok(())
@@ -148,12 +151,14 @@ pub async fn monitor_identity_events() -> Result<(), CliError> {
             }
         }
         Err(e) => {
-            return Err(CliError::ClientError(kube::Error::Api(ErrorResponse {
-                status: "failed".to_string(),
+            return Err(CliError::ClientError(kube::Error::Api(Box::new(Status {
+                status: Some(Failure),
                 message: "Failed to connect to kubernetes client".to_string(),
                 reason: e.to_string(),
                 code: 404,
-            })));
+                metadata: None,
+                details: None,
+            }))));
         }
     }
 
@@ -218,12 +223,14 @@ pub async fn monitor_latency_metrics() -> Result<(), CliError> {
             }
         }
         Err(e) => {
-            return Err(CliError::ClientError(kube::Error::Api(ErrorResponse {
-                status: "failed".to_string(),
+            return Err(CliError::ClientError(kube::Error::Api(Box::new(Status {
+                status: Some(Failure),
                 message: "Failed to connect to kubernetes client".to_string(),
                 reason: e.to_string(),
                 code: 404,
-            })));
+                metadata: None,
+                details: None
+            }))));
         }
     }
     Ok(())
@@ -288,12 +295,14 @@ pub async fn monitor_dropped_packets() -> Result<(), CliError> {
             }
         }
         Err(e) => {
-            return Err(CliError::ClientError(kube::Error::Api(ErrorResponse {
-                status: "failed".to_string(),
+            return Err(CliError::ClientError(kube::Error::Api(Box::new(Status {
+                status: Some(Failure),
                 message: "Failed to connect to kubernetes client".to_string(),
                 reason: e.to_string(),
                 code: 404,
-            })));
+                metadata: None,
+                details: None
+            }))));
         }
     }
     Ok(())
@@ -332,12 +341,14 @@ pub async fn monitor_tracked_veth() -> Result<(), CliError> {
             }
         },
         Err(e) => {
-            return Err(CliError::ClientError(kube::Error::Api(ErrorResponse {
-                status: "failed".to_string(),
+            return Err(CliError::ClientError(kube::Error::Api(Box::new(Status {
+                status: Some(Failure),
                 message: "Failed to connect to kubernetes client".to_string(),
                 reason: e.to_string(),
                 code: 404,
-            })));
+                metadata: None,
+                details: None
+            }))));
         }
     }
 }
@@ -363,9 +374,9 @@ pub async fn live_otel_http_metrics() -> Result<(), CliError> {
 }
 
 fn convert_timestamp_to_date(timestamp: u64) -> String {
-    DateTime::from_timestamp_micros(timestamp as i64)
+    Timestamp::from_microsecond(timestamp as i64)
         .map(|dt| dt.to_string())
-        .unwrap_or_else(|| "Cannot convert timestamp to date".to_string())
+        .unwrap_or_else(|_| "Cannot convert timestamp to date".to_string())
 }
 
 #[cfg(test)]

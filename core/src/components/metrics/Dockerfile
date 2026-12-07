@@ -5,7 +5,7 @@
 # ==============================================================================
 # PHASE 1: Build the eBPF bytecode (Kernel-space Metrics Tracer)
 # ==============================================================================
-FROM rust:1.90 AS ebpf-builder
+FROM rust:1.99 AS ebpf-builder
 
 RUN apt-get update && apt-get install -y \
     clang \
@@ -34,7 +34,7 @@ RUN cargo +nightly build -Z build-std=core --target bpfel-unknown-none --release
 # ==============================================================================
 # PHASE 2: Build the Main Metrics Service Application (User-space)
 # ==============================================================================
-FROM rust:1.90 AS app-builder
+FROM rust:1.99 AS app-builder
 
 WORKDIR /usr/src/app
 COPY . .

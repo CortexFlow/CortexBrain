@@ -163,52 +163,48 @@ chmod 700 /sys/fs/bpf
       ```
       For this step, this is the expected output:
       ```bash 
-      [SYSTEM] Founded config files
-      [SYSTEM] Readed configs for env variable: "Kubernetes"
       =====> Preparing cortexflow installation
       =====> Creating the config files
-      =====> Insert your cluster environment (e.g. Kubernetes)
+      =====> Creating cortexflow namespace
       ```
-      Here you need to enter your cluster environment (e.g. Kubernetes, Docker Swarm, etc...)
-      After that, the installation will take place and will take no longer than 1 minute.  
+      The installation will take place and will take no longer than 1 minute.
       <details>
       <summary> This is the expected output</summary>
       ```bash 
-      [SYSTEM] Configuration files saved in path :"/home/cortexflow/.config/cfcli/config.yaml"
-
-
       [SYSTEM] Readed configs for env variable: "Kubernetes"
-      =====> Copying installation files
-      ✅ Copied file from https://raw.githubusercontent.com/CortexFlow/CortexBrain/refs/heads/main/core/src/testing/configmap.yaml 
-      ✅ Copied file from https://raw.githubusercontent.com/CortexFlow/CortexBrain/refs/heads/main/core/src/testing/configmap-role.yaml 
-      ✅ Copied file from https://raw.githubusercontent.com/CortexFlow/CortexBrain/refs/heads/main/core/src/testing/rolebinding.yaml 
-      ✅ Copied file from https://raw.githubusercontent.com/CortexFlow/CortexBrain/refs/heads/main/core/src/testing/cortexflow-rolebinding.yaml 
-      ✅ Copied file from https://raw.githubusercontent.com/CortexFlow/CortexBrain/refs/heads/main/core/src/testing/identity.yaml 
-      ✅ Copied file from https://raw.githubusercontent.com/CortexFlow/CortexBrain/refs/heads/feature/ebpf-core/core/src/testing/agent.yaml 
-
-
+      =====> Preparing cortexflow installation
+      =====> Creating the config files
       =====> Creating cortexflow namespace
+      =====> Copying installation files
+      ✅ Copied file from https://raw.githubusercontent.com/CortexFlow/CortexBrain/refs/heads/0.1.5/Examples/minikube/configmap-role.yaml
+      ✅ Copied file from https://raw.githubusercontent.com/CortexFlow/CortexBrain/refs/heads/0.1.5/Examples/minikube/rolebinding.yaml
+      ✅ Copied file from https://raw.githubusercontent.com/CortexFlow/CortexBrain/refs/heads/0.1.5/Examples/minikube/cortexflow-rolebinding.yaml
+      ✅ Copied file from https://raw.githubusercontent.com/CortexFlow/CortexBrain/refs/heads/0.1.5/Examples/minikube/identity.yaml
+      ✅ Copied file from https://raw.githubusercontent.com/CortexFlow/CortexBrain/refs/heads/0.1.5/Examples/minikube/metrics.yaml
+      ✅ Copied file from https://raw.githubusercontent.com/CortexFlow/CortexBrain/refs/heads/0.1.5/Examples/minikube/agent.yaml
+
+
       =====> Installing cortexflow components
-      =====> (1/ 6) Applying  configmap.yaml
-      ✅ Applied configmap.yaml
-      =====> (2/ 6) Applying  configmap-role.yaml
+      =====> (1/ 6) Applying  configmap-role.yaml
       ✅ Applied configmap-role.yaml
-      =====> (3/ 6) Applying  rolebinding.yaml
+      =====> (2/ 6) Applying  rolebinding.yaml
       ✅ Applied rolebinding.yaml
-      =====> (4/ 6) Applying  cortexflow-rolebinding.yaml
+      =====> (3/ 6) Applying  cortexflow-rolebinding.yaml
       ✅ Applied cortexflow-rolebinding.yaml
-      =====> (5/ 6) Applying  identity.yaml
+      =====> (4/ 6) Applying  identity.yaml
       ✅ Applied identity.yaml
+      =====> (5/ 6) Applying  metrics.yaml
+      ✅ Applied metrics.yaml
       =====> (6/ 6) Applying  agent.yaml
       ✅ Applied agent.yaml
 
 
       =====> Removing temporary installation files
-      ✅ Removed file configmap.yaml
       ✅ Removed file configmap-role.yaml
       ✅ Removed file rolebinding.yaml
       ✅ Removed file cortexflow-rolebinding.yaml
       ✅ Removed file identity.yaml
+      ✅ Removed file metrics.yaml
       ✅ Removed file agent.yaml
       =====> installation completed
 
@@ -284,52 +280,48 @@ chmod 700 /sys/fs/bpf
       ```
       For this step, this is the expected output:
       ```bash 
-      [SYSTEM] Founded config files
-      [SYSTEM] Readed configs for env variable: "Kubernetes"
       =====> Preparing cortexflow installation
       =====> Creating the config files
-      =====> Insert your cluster environment (e.g. Kubernetes)
+      =====> Creating cortexflow namespace
       ```
-      Here you need to enter your cluster environment (e.g. Kubernetes, Docker Swarm, etc...)
-      After that, the installation will take place and will take no longer than 1 minute.  
+      The installation will take place and will take no longer than 1 minute.
       <details>
       <summary> This is the expected output</summary>
       ```bash 
-      [SYSTEM] Configuration files saved in path :"/home/cortexflow/.config/cfcli/config.yaml"
-
-
       [SYSTEM] Readed configs for env variable: "Kubernetes"
-      =====> Copying installation files
-      ✅ Copied file from https://raw.githubusercontent.com/CortexFlow/CortexBrain/refs/heads/main/core/src/testing/configmap.yaml 
-      ✅ Copied file from https://raw.githubusercontent.com/CortexFlow/CortexBrain/refs/heads/main/core/src/testing/configmap-role.yaml 
-      ✅ Copied file from https://raw.githubusercontent.com/CortexFlow/CortexBrain/refs/heads/main/core/src/testing/rolebinding.yaml 
-      ✅ Copied file from https://raw.githubusercontent.com/CortexFlow/CortexBrain/refs/heads/main/core/src/testing/cortexflow-rolebinding.yaml 
-      ✅ Copied file from https://raw.githubusercontent.com/CortexFlow/CortexBrain/refs/heads/main/core/src/testing/identity.yaml 
-      ✅ Copied file from https://raw.githubusercontent.com/CortexFlow/CortexBrain/refs/heads/feature/ebpf-core/core/src/testing/agent.yaml 
-
-
+      =====> Preparing cortexflow installation
+      =====> Creating the config files
       =====> Creating cortexflow namespace
+      =====> Copying installation files
+      ✅ Copied file from https://raw.githubusercontent.com/CortexFlow/CortexBrain/refs/heads/0.1.5/Examples/minikube/configmap-role.yaml
+      ✅ Copied file from https://raw.githubusercontent.com/CortexFlow/CortexBrain/refs/heads/0.1.5/Examples/minikube/rolebinding.yaml
+      ✅ Copied file from https://raw.githubusercontent.com/CortexFlow/CortexBrain/refs/heads/0.1.5/Examples/minikube/cortexflow-rolebinding.yaml
+      ✅ Copied file from https://raw.githubusercontent.com/CortexFlow/CortexBrain/refs/heads/0.1.5/Examples/minikube/identity.yaml
+      ✅ Copied file from https://raw.githubusercontent.com/CortexFlow/CortexBrain/refs/heads/0.1.5/Examples/minikube/metrics.yaml
+      ✅ Copied file from https://raw.githubusercontent.com/CortexFlow/CortexBrain/refs/heads/0.1.5/Examples/minikube/agent.yaml
+
+
       =====> Installing cortexflow components
-      =====> (1/ 6) Applying  configmap.yaml
-      ✅ Applied configmap.yaml
-      =====> (2/ 6) Applying  configmap-role.yaml
+      =====> (1/ 6) Applying  configmap-role.yaml
       ✅ Applied configmap-role.yaml
-      =====> (3/ 6) Applying  rolebinding.yaml
+      =====> (2/ 6) Applying  rolebinding.yaml
       ✅ Applied rolebinding.yaml
-      =====> (4/ 6) Applying  cortexflow-rolebinding.yaml
+      =====> (3/ 6) Applying  cortexflow-rolebinding.yaml
       ✅ Applied cortexflow-rolebinding.yaml
-      =====> (5/ 6) Applying  identity.yaml
+      =====> (4/ 6) Applying  identity.yaml
       ✅ Applied identity.yaml
+      =====> (5/ 6) Applying  metrics.yaml
+      ✅ Applied metrics.yaml
       =====> (6/ 6) Applying  agent.yaml
       ✅ Applied agent.yaml
 
 
       =====> Removing temporary installation files
-      ✅ Removed file configmap.yaml
       ✅ Removed file configmap-role.yaml
       ✅ Removed file rolebinding.yaml
       ✅ Removed file cortexflow-rolebinding.yaml
       ✅ Removed file identity.yaml
+      ✅ Removed file metrics.yaml
       ✅ Removed file agent.yaml
       =====> installation completed
 
