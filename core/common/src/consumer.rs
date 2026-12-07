@@ -936,7 +936,7 @@ const MAX_READS_PER_RING_PER_POLL: usize = 64;
 /// Read perf-buffer events in a loop and dispatch to the appropriate [`Consumer`] handler.
 ///
 /// This function runs indefinitely (or until the process receives `SIGINT`).
-/// Every `DEFAULT_MAP_READING_TIME` milliseconds (100 ms when the variable is unset)
+/// Every `DEFAULT_MAP_READING_TIME` milliseconds (5000 ms when the variable is unset)
 /// it drains every per-CPU ring, `buffers.len()` events at a time, and routes the
 /// events to the matching `Consumer::read_*` method. Events dropped by the kernel
 /// because a ring filled up are logged at debug level as soon as `read_events`
@@ -964,7 +964,7 @@ pub async fn read_perf_buffer<T: std::borrow::BorrowMut<aya::maps::MapData>>(
             .ok()
             .and_then(|v| v.parse::<u64>().ok())
             .filter(|ms| *ms > 0) // 0 would turn the loop into a busy loop
-            .unwrap_or(100),
+            .unwrap_or(5000),
     );
 
     loop {
