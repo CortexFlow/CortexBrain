@@ -66,8 +66,8 @@ Our current development efforts are dedicated to the following key features:
 |Component|Version|Image|Status|
 |---------|-------|------|-----|
 |cortexflow-agent|0.1.2/latest|[ghcr.io/cortexflow/agent:0.1.2](https://github.com/CortexFlow/CortexBrain/pkgs/container/agent)| Unstable|
-|cortexflow-identity| 0.1.2/latest|[ghcr.io/cortexflow/identity:0.1.2](https://github.com/CortexFlow/CortexBrain/pkgs/container/identity)| Unstable|
-|cortexflow-metrics|0.1.0/latest|[ghcr.io/cortexflow/metrics:0.1.0](https://github.com/CortexFlow/CortexBrain/pkgs/container/metrics)| Unstable|
+|cortexflow-identity| 0.1.3/latest|[ghcr.io/cortexflow/alpine-identity:0.1.3](https://github.com/CortexFlow/CortexBrain/pkgs/container/alpine-identity)| Unstable|
+|cortexflow-metrics|0.1.2/latest|[ghcr.io/cortexflow/alpine-metrics:0.1.2](https://github.com/CortexFlow/CortexBrain/pkgs/container/alpine-metrics)| Unstable|
 
 # Documentation
 ## Table of Contents
@@ -108,7 +108,7 @@ Do you think the project is missing something? Contributing is the best way to s
 If you know DevOps/Kubernetes, networking, security, or you just enjoy maintaining a repository, please write an email to lorenzotettamanti5@gmail.com
 | **Role** | **Skills** | **Tasks** | **Related Issues and Milestones** |
 | ------------------------- | ------------------------------------------------------------------------- | --------------- |--------|
-| **CortexBrain Core Developer** | - Kubernetes <br> - Networks <br> - Rust programming language | - Help us to build and optimize the core functionalities (Client,DNS,Proxy,Telemetry,etc..) <br> | - [Rust](https://github.com/CortexFlow/CortexBrain/labels/rust) <br> - [Core](https://github.com/CortexFlow/CortexBrain/milestone/1) <br> - [eBPF](https://github.com/CortexFlow/CortexBrain/labels/ebpf)
+| **CortexBrain Core Developer** | - Kubernetes <br> - Networks <br> - Rust programming language | - Help us to build and optimize the core functionalities <br> | - [Rust](https://github.com/CortexFlow/CortexBrain/labels/rust) <br> - [Core](https://github.com/CortexFlow/CortexBrain/milestone/1) <br> - [eBPF](https://github.com/CortexFlow/CortexBrain/labels/ebpf)
 | **General Mantainers** | - Github <br> - Practical organition <br> - Documentation | - Keep the repository organized and clean <br> - Write/Update documentation <br> - Spot typos in the repository | - [Documentation](https://github.com/CortexFlow/CortexBrain/labels/documentation) <br> - [question](https://github.com/CortexFlow/CortexBrain/labels/question)
 | **Code Reviewers/Testers** | - Rust <br> - Kubernetes <br> - Docker | - Review code and suggest changes/optimizations <br> - Write tests for CI/CD | [Code refactoring](https://github.com/CortexFlow/CortexBrain/labels/code%20refactoring)
 

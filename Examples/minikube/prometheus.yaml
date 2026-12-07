@@ -56,6 +56,7 @@ spec:
             - "--config.file=/etc/prometheus/prometheus.yml"
             - "--storage.tsdb.path=/prometheus"
             - "--web.enable-lifecycle"
+            - "--web.enable-admin-api" # useful to delete series from the tsdb
           ports:
             - containerPort: 9090
               name: web

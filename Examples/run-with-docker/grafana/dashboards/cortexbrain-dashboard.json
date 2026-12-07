@@ -4,22 +4,22 @@
   "metadata": {
     "name": "cortexbrain-main",
     "namespace": "default",
-    "uid": "8e2e2ca5-bfe0-451e-89f8-e306c0dcda13",
-    "resourceVersion": "1784563365099996",
-    "generation": 9,
-    "creationTimestamp": "2026-07-03T18:56:24Z",
+    "uid": "e836215a-6a7c-47fb-a5ee-027eeb76e76a",
+    "resourceVersion": "1796047222974018",
+    "generation": 3,
+    "creationTimestamp": "2026-11-30T12:38:28Z",
     "labels": {
-      "grafana.app/deprecatedInternalID": "1462851711197184"
+      "grafana.app/deprecatedInternalID": "1682725892878336"
     },
     "annotations": {
       "grafana.app/createdBy": "access-policy:service",
       "grafana.app/managedBy": "classic-file-provisioning",
       "grafana.app/managerId": "default",
-      "grafana.app/sourceChecksum": "1c118da3c05eccab5136e7a7ed465b05",
+      "grafana.app/sourceChecksum": "b1803b2ed4bb786b1cc16897ed9e7dc0",
       "grafana.app/sourcePath": "/var/lib/grafana/dashboards/cortexbrain-dashboard.json",
-      "grafana.app/sourceTimestamp": "1784563359000",
+      "grafana.app/sourceTimestamp": "1796047217000",
       "grafana.app/updatedBy": "access-policy:service",
-      "grafana.app/updatedTimestamp": "2026-07-20T16:02:45Z",
+      "grafana.app/updatedTimestamp": "2026-11-30T14:00:22Z",
       "grafana.app/folder": ""
     }
   },
@@ -67,7 +67,7 @@
                       "kind": "DataQuery",
                       "spec": {
                         "editorMode": "builder",
-                        "expr": "sum by() (sum by(container_name) (rate(cortexbrain_events_total[1m])))",
+                        "expr": "sum by(instance) (rate(cortexbrain_events_total[1m]))",
                         "legendFormat": "__auto",
                         "range": true
                       },
@@ -92,8 +92,10 @@
               "fieldConfig": {
                 "defaults": {
                   "color": {
+                    "fixedColor": "#ad46ff",
                     "mode": "thresholds"
                   },
+                  "fieldMinMax": false,
                   "thresholds": {
                     "mode": "absolute",
                     "steps": [
@@ -106,12 +108,13 @@
                         "value": 80
                       }
                     ]
-                  }
+                  },
+                  "unit": "eps"
                 },
                 "overrides": []
               },
               "options": {
-                "colorMode": "value",
+                "colorMode": "background",
                 "graphMode": "area",
                 "justifyMode": "auto",
                 "orientation": "auto",
@@ -124,7 +127,7 @@
                   "values": false
                 },
                 "showPercentChange": false,
-                "textMode": "auto",
+                "textMode": "value",
                 "wideLayout": true
               }
             },
@@ -150,8 +153,8 @@
                       "group": "prometheus",
                       "kind": "DataQuery",
                       "spec": {
-                        "editorMode": "builder",
-                        "expr": "sum by(command) (rate(cortexbrain_events_total[10m]))",
+                        "editorMode": "code",
+                        "expr": "sum by(command) (rate(cortexbrain_events_total{command!=\"\"}[1m]))",
                         "legendFormat": "__auto",
                         "range": true
                       },
@@ -224,7 +227,8 @@
                         "value": 80
                       }
                     ]
-                  }
+                  },
+                  "unit": "eps"
                 },
                 "overrides": []
               },
@@ -270,8 +274,8 @@
                       "group": "prometheus",
                       "kind": "DataQuery",
                       "spec": {
-                        "editorMode": "builder",
-                        "expr": "sum by(command) (rate(cortexbrain_cpu_bytes_alloc[10m]))",
+                        "editorMode": "code",
+                        "expr": "sum by(command) (rate(cortexbrain_cpu_bytes_alloc{command!=\"\"}[1m]))",
                         "legendFormat": "__auto",
                         "range": true
                       },
@@ -344,7 +348,8 @@
                         "value": 80
                       }
                     ]
-                  }
+                  },
+                  "unit": "Bps"
                 },
                 "overrides": []
               },
@@ -390,8 +395,8 @@
                       "group": "prometheus",
                       "kind": "DataQuery",
                       "spec": {
-                        "editorMode": "builder",
-                        "expr": "group by(container_id) (cortexbrain_enter_mem_alloc_bytes)",
+                        "editorMode": "code",
+                        "expr": "group by(command) (rate(cortexbrain_enter_mem_alloc{command!=\"\"}[1m]))",
                         "legendFormat": "__auto",
                         "range": true
                       },
@@ -464,7 +469,8 @@
                         "value": 80
                       }
                     ]
-                  }
+                  },
+                  "unit": "Bps"
                 },
                 "overrides": []
               },
@@ -510,8 +516,8 @@
                       "group": "prometheus",
                       "kind": "DataQuery",
                       "spec": {
-                        "editorMode": "builder",
-                        "expr": "sum by(command) (rate(cortexbrain_mem_alloc_events_total[10m]))",
+                        "editorMode": "code",
+                        "expr": "sum by(command) (rate(cortexbrain_mem_alloc_events_total{command!=\"\"}[1m]))",
                         "legendFormat": "__auto",
                         "range": true
                       },
@@ -570,7 +576,7 @@
                     "spanNulls": false,
                     "stacking": {
                       "group": "A",
-                      "mode": "normal"
+                      "mode": "percent"
                     },
                     "thresholdsStyle": {
                       "mode": "off"
@@ -588,7 +594,8 @@
                         "value": 80
                       }
                     ]
-                  }
+                  },
+                  "unit": "eps"
                 },
                 "overrides": []
               },
@@ -635,7 +642,7 @@
                       "kind": "DataQuery",
                       "spec": {
                         "editorMode": "builder",
-                        "expr": "sum by(container_name) (rate(cortexbrain_cpu_bytes_alloc[10m]))",
+                        "expr": "sum by(container_name) (rate(cortexbrain_bytes_alloc_events_total{container_name!=\"\"}[1m]))",
                         "legendFormat": "__auto",
                         "range": true
                       },
@@ -652,7 +659,7 @@
           "description": "",
           "id": 2,
           "links": [],
-          "title": "Cpu bytes allocation",
+          "title": "Cpu bytes allocation events",
           "vizConfig": {
             "group": "timeseries",
             "kind": "VizConfig",
@@ -708,7 +715,8 @@
                         "value": 80
                       }
                     ]
-                  }
+                  },
+                  "unit": "eps"
                 },
                 "overrides": []
               },
@@ -755,7 +763,7 @@
                       "kind": "DataQuery",
                       "spec": {
                         "editorMode": "builder",
-                        "expr": "sum by(container_name) (rate(cortexbrain_sched_stat_runtime[1m]))",
+                        "expr": "sum by(container_name) (rate(cortexbrain_sched_stat_runtime{container_name!=\"\"}[1m]))",
                         "legendFormat": "__auto",
                         "range": true
                       },
@@ -851,33 +859,13 @@
                       "kind": "DataQuery",
                       "spec": {
                         "editorMode": "builder",
-                        "expr": "sum by(le, container_name) (rate(cortexbrain_sched_stat_runtime_distribution_bucket[1m]))",
+                        "expr": "sum by(container_name) (rate(cortexbrain_sched_stat_runtime_distribution_bucket{container_name!=\"\"}[1h]))",
                         "legendFormat": "__auto",
                         "range": true
                       },
                       "version": "v0"
                     },
                     "refId": "A"
-                  }
-                },
-                {
-                  "kind": "PanelQuery",
-                  "spec": {
-                    "hidden": false,
-                    "query": {
-                      "datasource": {
-                        "name": "PBFA97CFB590B2093"
-                      },
-                      "group": "prometheus",
-                      "kind": "DataQuery",
-                      "spec": {
-                        "expr": "",
-                        "instant": false,
-                        "range": true
-                      },
-                      "version": "v0"
-                    },
-                    "refId": "B"
                   }
                 }
               ],
@@ -888,7 +876,7 @@
           "description": "",
           "id": 23,
           "links": [],
-          "title": "Scheduler Runtime distribution (1m rate)",
+          "title": "Scheduler Runtime distribution (1h rate)",
           "vizConfig": {
             "group": "histogram",
             "kind": "VizConfig",
@@ -912,6 +900,7 @@
                       "mode": "none"
                     }
                   },
+                  "fieldMinMax": false,
                   "thresholds": {
                     "mode": "absolute",
                     "steps": [
@@ -924,7 +913,8 @@
                         "value": 80
                       }
                     ]
-                  }
+                  },
+                  "unit": "ns"
                 },
                 "overrides": []
               },
@@ -966,7 +956,7 @@
                       "kind": "DataQuery",
                       "spec": {
                         "editorMode": "builder",
-                        "expr": "sum by(container_name) (cortexbrain_latency_us_bucket)",
+                        "expr": "sum by(container_name) (rate(cortexbrain_latency_us_bucket{container_name!=\"\"}[1h]))",
                         "legendFormat": "__auto",
                         "range": true
                       },
@@ -1019,7 +1009,8 @@
                         "value": 80
                       }
                     ]
-                  }
+                  },
+                  "unit": "µs"
                 },
                 "overrides": []
               },
@@ -1061,7 +1052,7 @@
                       "kind": "DataQuery",
                       "spec": {
                         "editorMode": "builder",
-                        "expr": "sum by(container_name) (rate(cortexbrain_socket_events_total[10m]))",
+                        "expr": "sum by(container_name) (rate(cortexbrain_socket_events_total{container_name!=\"\"}[1m]))",
                         "legendFormat": "__auto",
                         "range": true
                       },
@@ -1134,7 +1125,8 @@
                         "value": 80
                       }
                     ]
-                  }
+                  },
+                  "unit": "pps"
                 },
                 "overrides": []
               },
@@ -1181,7 +1173,7 @@
                       "kind": "DataQuery",
                       "spec": {
                         "editorMode": "builder",
-                        "expr": "sum by(container_name) (histogram_quantile(0.9, rate(cortexbrain_latency_us_bucket[10m])))",
+                        "expr": "sum by(container_name) (histogram_quantile(0.9, rate(cortexbrain_latency_us_bucket{container_name!=\"\"}[10m])))",
                         "legendFormat": "__auto",
                         "range": true
                       },
@@ -1202,7 +1194,7 @@
                       "kind": "DataQuery",
                       "spec": {
                         "editorMode": "builder",
-                        "expr": "sum by(container_name) (histogram_quantile(0.75, rate(cortexbrain_latency_us_bucket[10m])))",
+                        "expr": "sum by(container_name) (histogram_quantile(0.75, rate(cortexbrain_latency_us_bucket{container_name!=\"\"}[10m])))",
                         "instant": false,
                         "legendFormat": "__auto",
                         "range": true
@@ -1224,7 +1216,7 @@
                       "kind": "DataQuery",
                       "spec": {
                         "editorMode": "builder",
-                        "expr": "sum by(container_name) (histogram_quantile(0.99, rate(cortexbrain_latency_us_bucket[10m])))",
+                        "expr": "sum by(container_name) (histogram_quantile(0.99, rate(cortexbrain_latency_us_bucket{container_name!=\"\"}[10m])))",
                         "instant": false,
                         "legendFormat": "__auto",
                         "range": true
@@ -1303,7 +1295,8 @@
                         "value": 80
                       }
                     ]
-                  }
+                  },
+                  "unit": "µs"
                 },
                 "overrides": [
                   {
@@ -1396,7 +1389,7 @@
                       "kind": "DataQuery",
                       "spec": {
                         "editorMode": "builder",
-                        "expr": "sum by(container_name) (cortexbrain_ssl_read_bytes)",
+                        "expr": "sum by(container_name) (cortexbrain_ssl_read_bytes{container_name!=\"\"})",
                         "legendFormat": "__auto",
                         "range": true
                       },
@@ -1469,7 +1462,8 @@
                         "value": 80
                       }
                     ]
-                  }
+                  },
+                  "unit": "bytes"
                 },
                 "overrides": []
               },
@@ -1516,7 +1510,7 @@
                       "kind": "DataQuery",
                       "spec": {
                         "editorMode": "builder",
-                        "expr": "sum by(container_name) (cortexbrain_ssl_write_bytes)",
+                        "expr": "sum by(container_name) (cortexbrain_ssl_write_bytes{container_name!=\"\"})",
                         "legendFormat": "__auto",
                         "range": true
                       },
@@ -1589,7 +1583,8 @@
                         "value": 80
                       }
                     ]
-                  }
+                  },
+                  "unit": "bytes"
                 },
                 "overrides": []
               },
@@ -1617,6 +1612,458 @@
           }
         }
       },
+      "panel-30": {
+        "kind": "Panel",
+        "spec": {
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "hidden": false,
+                    "query": {
+                      "datasource": {
+                        "name": "PBFA97CFB590B2093"
+                      },
+                      "group": "prometheus",
+                      "kind": "DataQuery",
+                      "spec": {
+                        "editorMode": "builder",
+                        "expr": "sum by(direction) (rate(cortexbrain_cortexbrain_identity_connections_total[1m]))",
+                        "legendFormat": "__auto",
+                        "range": true
+                      },
+                      "version": "v0"
+                    },
+                    "refId": "A"
+                  }
+                }
+              ],
+              "queryOptions": {},
+              "transformations": []
+            }
+          },
+          "description": "",
+          "id": 30,
+          "links": [],
+          "title": "Ingress connections",
+          "vizConfig": {
+            "group": "timeseries",
+            "kind": "VizConfig",
+            "spec": {
+              "fieldConfig": {
+                "defaults": {
+                  "color": {
+                    "mode": "palette-classic"
+                  },
+                  "custom": {
+                    "axisBorderShow": false,
+                    "axisCenteredZero": false,
+                    "axisColorMode": "text",
+                    "axisLabel": "",
+                    "axisPlacement": "auto",
+                    "barAlignment": 0,
+                    "barWidthFactor": 0.6,
+                    "drawStyle": "line",
+                    "fillOpacity": 0,
+                    "gradientMode": "none",
+                    "hideFrom": {
+                      "legend": false,
+                      "tooltip": false,
+                      "viz": false
+                    },
+                    "insertNulls": false,
+                    "lineInterpolation": "linear",
+                    "lineWidth": 1,
+                    "pointSize": 5,
+                    "scaleDistribution": {
+                      "type": "linear"
+                    },
+                    "showPoints": "auto",
+                    "showValues": false,
+                    "spanNulls": false,
+                    "stacking": {
+                      "group": "A",
+                      "mode": "none"
+                    },
+                    "thresholdsStyle": {
+                      "mode": "off"
+                    }
+                  },
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "green",
+                        "value": 0
+                      },
+                      {
+                        "color": "red",
+                        "value": 80
+                      }
+                    ]
+                  },
+                  "unit": "eps"
+                },
+                "overrides": []
+              },
+              "options": {
+                "annotations": {
+                  "clustering": -1,
+                  "multiLane": false
+                },
+                "legend": {
+                  "calcs": [],
+                  "displayMode": "list",
+                  "enableFacetedFilter": false,
+                  "overflow": "ellipsis",
+                  "placement": "bottom",
+                  "showLegend": true
+                },
+                "tooltip": {
+                  "hideZeros": false,
+                  "mode": "single",
+                  "sort": "none"
+                }
+              }
+            },
+            "version": "13.1.0"
+          }
+        }
+      },
+      "panel-31": {
+        "kind": "Panel",
+        "spec": {
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "hidden": false,
+                    "query": {
+                      "datasource": {
+                        "name": "PBFA97CFB590B2093"
+                      },
+                      "group": "prometheus",
+                      "kind": "DataQuery",
+                      "spec": {
+                        "editorMode": "code",
+                        "exemplar": false,
+                        "expr": "sum by(command) (rate(cortexbrain_cortexbrain_identity_connections_total[1m]))>0",
+                        "format": "time_series",
+                        "instant": false,
+                        "interval": "0",
+                        "legendFormat": "__auto",
+                        "range": true
+                      },
+                      "version": "v0"
+                    },
+                    "refId": "A"
+                  }
+                }
+              ],
+              "queryOptions": {},
+              "transformations": []
+            }
+          },
+          "description": "",
+          "id": 31,
+          "links": [],
+          "title": "Total connections per command",
+          "vizConfig": {
+            "group": "state-timeline",
+            "kind": "VizConfig",
+            "spec": {
+              "fieldConfig": {
+                "defaults": {
+                  "color": {
+                    "mode": "continuous-GrYlRd"
+                  },
+                  "custom": {
+                    "axisPlacement": "auto",
+                    "fillOpacity": 70,
+                    "hideFrom": {
+                      "legend": false,
+                      "tooltip": false,
+                      "viz": false
+                    },
+                    "insertNulls": false,
+                    "lineWidth": 0,
+                    "spanNulls": false
+                  },
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "green",
+                        "value": 0
+                      },
+                      {
+                        "color": "red",
+                        "value": 80
+                      }
+                    ]
+                  },
+                  "unit": "eps"
+                },
+                "overrides": []
+              },
+              "options": {
+                "alignValue": "left",
+                "annotations": {
+                  "clustering": -1,
+                  "multiLane": false
+                },
+                "legend": {
+                  "displayMode": "list",
+                  "overflow": "ellipsis",
+                  "placement": "right",
+                  "showLegend": true
+                },
+                "mergeValues": true,
+                "rowHeight": 0.9,
+                "showValue": "auto",
+                "tooltip": {
+                  "hideZeros": false,
+                  "mode": "single",
+                  "sort": "none"
+                }
+              }
+            },
+            "version": "13.1.0"
+          }
+        }
+      },
+      "panel-32": {
+        "kind": "Panel",
+        "spec": {
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "hidden": false,
+                    "query": {
+                      "datasource": {
+                        "name": "PBFA97CFB590B2093"
+                      },
+                      "group": "prometheus",
+                      "kind": "DataQuery",
+                      "spec": {
+                        "editorMode": "code",
+                        "expr": "sum by(container_name) (rate(cortexbrain_sk_err{container_name!=\"\"}[1m]))",
+                        "legendFormat": "__auto",
+                        "range": true
+                      },
+                      "version": "v0"
+                    },
+                    "refId": "A"
+                  }
+                }
+              ],
+              "queryOptions": {},
+              "transformations": []
+            }
+          },
+          "description": "",
+          "id": 32,
+          "links": [],
+          "title": "Socket error events",
+          "vizConfig": {
+            "group": "timeseries",
+            "kind": "VizConfig",
+            "spec": {
+              "fieldConfig": {
+                "defaults": {
+                  "color": {
+                    "mode": "palette-classic"
+                  },
+                  "custom": {
+                    "axisBorderShow": false,
+                    "axisCenteredZero": false,
+                    "axisColorMode": "text",
+                    "axisLabel": "",
+                    "axisPlacement": "auto",
+                    "barAlignment": 0,
+                    "barWidthFactor": 0.6,
+                    "drawStyle": "line",
+                    "fillOpacity": 0,
+                    "gradientMode": "none",
+                    "hideFrom": {
+                      "legend": false,
+                      "tooltip": false,
+                      "viz": false
+                    },
+                    "insertNulls": false,
+                    "lineInterpolation": "linear",
+                    "lineWidth": 1,
+                    "pointSize": 5,
+                    "scaleDistribution": {
+                      "type": "linear"
+                    },
+                    "showPoints": "auto",
+                    "showValues": false,
+                    "spanNulls": false,
+                    "stacking": {
+                      "group": "A",
+                      "mode": "none"
+                    },
+                    "thresholdsStyle": {
+                      "mode": "off"
+                    }
+                  },
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "green",
+                        "value": 0
+                      },
+                      {
+                        "color": "red",
+                        "value": 80
+                      }
+                    ]
+                  },
+                  "unit": "eps"
+                },
+                "overrides": []
+              },
+              "options": {
+                "annotations": {
+                  "clustering": -1,
+                  "multiLane": false
+                },
+                "legend": {
+                  "calcs": [],
+                  "displayMode": "list",
+                  "enableFacetedFilter": false,
+                  "overflow": "ellipsis",
+                  "placement": "bottom",
+                  "showLegend": true
+                },
+                "tooltip": {
+                  "hideZeros": false,
+                  "mode": "single",
+                  "sort": "none"
+                }
+              }
+            },
+            "version": "13.1.0"
+          }
+        }
+      },
+      "panel-33": {
+        "kind": "Panel",
+        "spec": {
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "hidden": false,
+                    "query": {
+                      "datasource": {
+                        "name": "PBFA97CFB590B2093"
+                      },
+                      "group": "prometheus",
+                      "kind": "DataQuery",
+                      "spec": {
+                        "editorMode": "code",
+                        "expr": "sum by(container_name) (rate(cortexbrain_sk_drops{container_name!=\"\"}[1m]))",
+                        "legendFormat": "__auto",
+                        "range": true
+                      },
+                      "version": "v0"
+                    },
+                    "refId": "A"
+                  }
+                }
+              ],
+              "queryOptions": {},
+              "transformations": []
+            }
+          },
+          "description": "",
+          "id": 33,
+          "links": [],
+          "title": "Socket drops events",
+          "vizConfig": {
+            "group": "heatmap",
+            "kind": "VizConfig",
+            "spec": {
+              "fieldConfig": {
+                "defaults": {
+                  "custom": {
+                    "hideFrom": {
+                      "legend": false,
+                      "tooltip": false,
+                      "viz": false
+                    },
+                    "scaleDistribution": {
+                      "type": "linear"
+                    }
+                  },
+                  "unit": "eps"
+                },
+                "overrides": []
+              },
+              "options": {
+                "annotations": {
+                  "clustering": -1,
+                  "multiLane": false
+                },
+                "calculate": false,
+                "cellGap": 1,
+                "cellValues": {
+                  "unit": "eps"
+                },
+                "color": {
+                  "exponent": 0.5,
+                  "fill": "dark-orange",
+                  "max": 100,
+                  "min": 0,
+                  "mode": "scheme",
+                  "reverse": false,
+                  "scale": "exponential",
+                  "scheme": "RdYlGn",
+                  "steps": 13
+                },
+                "exemplars": {
+                  "color": "rgba(255,0,255,0.7)"
+                },
+                "filterValues": {
+                  "le": 1e-9
+                },
+                "legend": {
+                  "show": true
+                },
+                "rowsFrame": {
+                  "layout": "auto"
+                },
+                "tooltip": {
+                  "mode": "single",
+                  "showColorScale": false,
+                  "yHistogram": false
+                },
+                "yAxis": {
+                  "axisPlacement": "left",
+                  "reverse": false
+                }
+              }
+            },
+            "version": "13.1.0"
+          }
+        }
+      },
       "panel-4": {
         "kind": "Panel",
         "spec": {
@@ -1636,7 +2083,7 @@
                       "kind": "DataQuery",
                       "spec": {
                         "editorMode": "builder",
-                        "expr": "sum by() (rate(cortexbrain_enter_mem_alloc_bytes[10m]))",
+                        "expr": "sum by(container_name) (rate(cortexbrain_enter_mem_alloc{container_name!=\"\"}[1m]))",
                         "legendFormat": "__auto",
                         "range": true
                       },
@@ -1709,7 +2156,8 @@
                         "value": 80
                       }
                     ]
-                  }
+                  },
+                  "unit": "Bps"
                 },
                 "overrides": []
               },
@@ -1756,7 +2204,7 @@
                       "kind": "DataQuery",
                       "spec": {
                         "editorMode": "builder",
-                        "expr": "sum by(container_name) (rate(cortexbrain_mem_alloc_events_total[10m]))",
+                        "expr": "sum by(container_name) (rate(cortexbrain_mem_alloc_events_total{container_name!=\"\"}[1m]))",
                         "legendFormat": "__auto",
                         "range": true
                       },
@@ -1773,7 +2221,7 @@
           "description": "",
           "id": 5,
           "links": [],
-          "title": "Mem alloc tot events",
+          "title": "Memory allocation events",
           "vizConfig": {
             "group": "timeseries",
             "kind": "VizConfig",
@@ -1833,7 +2281,8 @@
                         "value": 80
                       }
                     ]
-                  }
+                  },
+                  "unit": "eps"
                 },
                 "overrides": []
               },
@@ -1863,12 +2312,13 @@
       }
     },
     "layout": {
-      "kind": "TabsLayout",
+      "kind": "RowsLayout",
       "spec": {
-        "tabs": [
+        "rows": [
           {
-            "kind": "TabsLayoutTab",
+            "kind": "RowsLayoutRow",
             "spec": {
+              "collapse": false,
               "layout": {
                 "kind": "GridLayout",
                 "spec": {
@@ -1932,8 +2382,44 @@
             }
           },
           {
-            "kind": "TabsLayoutTab",
+            "kind": "RowsLayoutRow",
             "spec": {
+              "collapse": false,
+              "layout": {
+                "kind": "AutoGridLayout",
+                "spec": {
+                  "columnWidthMode": "standard",
+                  "items": [
+                    {
+                      "kind": "AutoGridLayoutItem",
+                      "spec": {
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-30"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "AutoGridLayoutItem",
+                      "spec": {
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-31"
+                        }
+                      }
+                    }
+                  ],
+                  "maxColumnCount": 3,
+                  "rowHeightMode": "standard"
+                }
+              },
+              "title": "Identity"
+            }
+          },
+          {
+            "kind": "RowsLayoutRow",
+            "spec": {
+              "collapse": false,
               "layout": {
                 "kind": "AutoGridLayout",
                 "spec": {
@@ -1966,8 +2452,9 @@
             }
           },
           {
-            "kind": "TabsLayoutTab",
+            "kind": "RowsLayoutRow",
             "spec": {
+              "collapse": false,
               "layout": {
                 "kind": "AutoGridLayout",
                 "spec": {
@@ -2005,6 +2492,15 @@
                       "spec": {
                         "element": {
                           "kind": "ElementReference",
+                          "name": "panel-32"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "AutoGridLayoutItem",
+                      "spec": {
+                        "element": {
+                          "kind": "ElementReference",
                           "name": "panel-27"
                         }
                       }
@@ -2017,6 +2513,15 @@
                           "name": "panel-28"
                         }
                       }
+                    },
+                    {
+                      "kind": "AutoGridLayoutItem",
+                      "spec": {
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-33"
+                        }
+                      }
                     }
                   ],
                   "maxColumnCount": 3,
@@ -2027,8 +2532,9 @@
             }
           },
           {
-            "kind": "TabsLayoutTab",
+            "kind": "RowsLayoutRow",
             "spec": {
+              "collapse": false,
               "layout": {
                 "kind": "GridLayout",
                 "spec": {
@@ -2051,7 +2557,7 @@
                       "spec": {
                         "element": {
                           "kind": "ElementReference",
-                          "name": "panel-16"
+                          "name": "panel-18"
                         },
                         "height": 8,
                         "width": 12,
@@ -2077,7 +2583,7 @@
                       "spec": {
                         "element": {
                           "kind": "ElementReference",
-                          "name": "panel-18"
+                          "name": "panel-16"
                         },
                         "height": 8,
                         "width": 12,

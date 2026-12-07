@@ -1,7 +1,8 @@
 use colored::Colorize;
+use kube::core::response::StatusSummary::Failure;
 use std::{ process::Command, str };
 use clap::Args;
-use kube::{ Error, core::ErrorResponse };
+use kube::{ Error, core::Status };
 
 use crate::logs::{ get_available_namespaces, check_namespace_exists };
 use crate::essential::{ BASE_COMMAND, connect_to_client };
@@ -157,12 +158,14 @@ pub async fn status_command(
         Err(e) => {
             return Err(
                 CliError::ClientError(
-                    Error::Api(ErrorResponse {
-                        status: "failed".to_string(),
+                    Error::Api(Box::new(Status {
+                        status: Some(Failure),
                         message: "Failed to connect to kubernetes client".to_string(),
                         reason: e.to_string(),
                         code: 404,
-                    })
+                        metadata: None,
+                        details: None,
+                    }))
                 )
             )
         }
@@ -196,12 +199,14 @@ async fn get_pods_status(namespace: &str) -> Result<Vec<(String, String, String)
         Err(e) => {
             return Err(
                 CliError::ClientError(
-                    Error::Api(ErrorResponse {
-                        status: "failed".to_string(),
+                    Error::Api(Box::new(Status {
+                        status: Some(Failure),
                         message: "Failed to connect to kubernetes client".to_string(),
                         reason: e.to_string(),
                         code: 404,
-                    })
+                        metadata: None,
+                        details: None,
+                    }))
                 )
             )
         }
@@ -235,12 +240,14 @@ async fn get_services_status(namespace: &str) -> Result<Vec<(String, String, Str
         Err(e) => {
             return Err(
                 CliError::ClientError(
-                    Error::Api(ErrorResponse {
-                        status: "failed".to_string(),
+                    Error::Api(Box::new(Status {
+                        status: Some(Failure),
                         message: "Failed to connect to kubernetes client".to_string(),
                         reason: e.to_string(),
                         code: 404,
-                    })
+                        metadata: None,
+                        details: None
+                    }))
                 )
             )
         }
