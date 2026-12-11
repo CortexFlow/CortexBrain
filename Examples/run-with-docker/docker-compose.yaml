@@ -1,6 +1,6 @@
 services:
   cortexflow-metrics:
-    image: ghcr.io/cortexflow/alpine-metrics:0.1.2
+    image: lorenzotettamanti/alpine-cf-metrics:0.1.6-ssl-update-7
     container_name: cortexflow-metrics
     stop_signal: SIGINT
     restart: unless-stopped

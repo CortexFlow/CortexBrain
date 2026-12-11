@@ -103,6 +103,7 @@ pub struct SslEvent {
     pub size: i32,      // return value (bytes transferred or <0 on error)
     pub requested: i32, // num argument passed to SSL_read/SSL_write
     pub cgroup_id: u64,
+    pub decrypted_buffer: [u8; 256],
 }
 
 // Map: connect-start timestamp by socket pointer
@@ -138,8 +139,7 @@ pub static mut CPU_IDLE_LAST_STATE: HashMap<u32, u32> =
     HashMap::<u32, u32>::with_max_entries(256, 0);
 
 #[map(name = "ssl_ctx_map")]
-pub static mut SSL_CTX_MAP: HashMap<u64, i32> =
-    HashMap::<u64, i32>::with_max_entries(4096, 0);
+pub static mut SSL_CTX_MAP: HashMap<u64, i32> = HashMap::<u64, i32>::with_max_entries(4096, 0);
 
 #[map(name = "ssl_events")]
 pub static SSL_EVENTS: PerfEventArray<SslEvent> = PerfEventArray::new(0);
