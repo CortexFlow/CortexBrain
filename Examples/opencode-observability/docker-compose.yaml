@@ -1,0 +1,154 @@
+services:
+  opencode:
+    image: ghcr.io/anomalyco/opencode
+    container_name: opencode
+    stop_signal: SIGINT
+    restart: unless-stopped
+    volumes:
+      - opencode-data:/root/.local/share/opencode
+      - opencode-config:/root/.config/opencode
+      - ./:/workspace
+    working_dir: /workspace
+    environment:
+      - OPENCODE_PASSWORD=a-long-secret
+    ports:
+      - "4096:4096"
+    command: ["serve", "--hostname", "0.0.0.0", "--port", "4096"]
+    networks:
+      - cortexflow
+
+  cortexflow-metrics:
+    image: lorenzotettamanti/alpine-cf-metrics:0.1.6-ssl-update-9
+    container_name: cortexflow-metrics
+    stop_signal: SIGINT
+    restart: unless-stopped
+    privileged: true
+    pid: host
+    init: true
+    command: ["/usr/local/bin/cortexflow-metrics"]
+    depends_on:
+      - cortexflow-identity
+    environment:
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4317
+      - OTEL_EXPORTER_OTLP_PROTOCOL=grpc
+      - LIBSSL_PATH=/host/usr/lib/x86_64-linux-gnu/libssl.so.3
+      - DEFAULT_MAP_READING_TIME=100
+    volumes:
+      - type: bind
+        source: /sys/fs/bpf
+        target: /sys/fs/bpf
+        bind:
+          propagation: shared
+      - /lib/modules:/lib/modules:ro
+      - /sys/kernel/debug:/sys/kernel/debug
+      - /proc:/host/proc:ro
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /var/lib/docker:/var/lib/docker:ro
+      - /usr/lib/x86_64-linux-gnu/libssl.so.3:/host/usr/lib/x86_64-linux-gnu/libssl.so.3:ro
+    networks:
+      - cortexflow
+
+  cortexflow-identity:
+    image: ghcr.io/cortexflow/alpine-identity:0.1.3
+    container_name: cortexflow-identity
+    stop_signal: SIGINT
+    restart: unless-stopped
+    privileged: true
+    pid: host
+    init: true
+    command: ["/usr/local/bin/cortexflow-identity-service"]
+    environment:
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4317
+      - OTEL_EXPORTER_OTLP_PROTOCOL=grpc
+      - OTEL_SERVICE_NAME=cortexflow-identity
+      - OTEL_RESOURCE_ATTRIBUTES=service.namespace=cortexflow,service.version=0.1.5
+      - DEFAULT_MAP_READING_TIME=100
+      - BLOCKLIST_FILE=/etc/cortexbrain/blocklist
+    volumes:
+      - type: bind
+        source: /sys/fs/bpf
+        target: /sys/fs/bpf
+        bind:
+          propagation: shared
+      - /lib/modules:/lib/modules:ro
+      - /sys/kernel/debug:/sys/kernel/debug
+      - /proc:/host/proc:ro
+      - ./config:/etc/cortexbrain:ro
+    networks:
+      - cortexflow
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.162.0
+    container_name: otel-collector
+    command:
+      - "--config=/conf/otel-collector-config.yaml"
+    ports:
+      - "4317:4317"
+      - "4318:4318"
+      - "8889:8889"
+    environment:
+      - GOMEMLIMIT=1600MiB
+    volumes:
+      - ./otel-collector-config.yaml:/conf/otel-collector-config.yaml:ro
+    networks:
+      - cortexflow
+    depends_on:
+      - cortexflow-metrics
+
+  prometheus:
+    image: prom/prometheus:v3.13.3
+    container_name: prometheus
+    user: "65534:65534"
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--web.enable-lifecycle"
+      - "--web.enable-admin-api" # useful to delete series from the tsdb
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    networks:
+      - cortexflow
+    healthcheck:
+      test:
+        ["CMD", "promtool", "check", "healthy", "--url=http://localhost:9090/"]
+      interval: 10s
+      timeout: 30s
+      retries: 5
+      start_period: 40s
+    restart: on-failure
+    depends_on:
+      - otel-collector
+
+  grafana:
+    image: grafana/grafana:13.1.0
+    container_name: grafana
+    user: "472:472"
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_USERS_ALLOW_SIGN_UP=false
+      - GF_AUTH_ANONYMOUS_ENABLED=false
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    networks:
+      - cortexflow
+    restart: on-failure
+    depends_on:
+      prometheus:
+        condition: service_healthy
+
+networks:
+  cortexflow:
+
+volumes:
+  prometheus-data:
+  grafana-data:
+  opencode-data:
+  opencode-config:
