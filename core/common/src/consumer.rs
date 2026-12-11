@@ -888,11 +888,12 @@ impl Consumer {
                             let command = String::from_utf8_lossy(&ssl_event.comm);
                             let size = ssl_event.size;
                             let requested = ssl_event.requested;
-
-                            info!(
-                                "SSL event: - tgid: {},- command : {}, - direction: {}, - size: {} , - requested : {}",
-                                tgid, command, direction, size, requested
-                            );
+                            if size > 0 {
+                                info!(
+                                    "SSL event: - tgid: {},- command : {}, - direction: {}, - size: {} , - requested : {}",
+                                    tgid, command, direction, size, requested
+                                );
+                            }
                         }
                         _ => continue,
                     },
@@ -910,10 +911,38 @@ impl Consumer {
                             let size = ssl_event.size;
                             let requested = ssl_event.requested;
 
-                            info!(
-                                "SSL event: - tgid: {},- command : {}, - direction: {}, - size: {} , - requested : {}",
-                                tgid, command, direction, size, requested
-                            );
+                            if size > 0 {
+                                let n = (size as usize).min(ssl_event.decrypted_buffer.len());
+
+                                match extract_https_1_payload(&ssl_event.decrypted_buffer[..n]) {
+                                    Some(req) => {
+                                        let version = match req.version {
+                                            0 => "HTTP/1.0",
+                                            1 => "HTTP/1.1",
+                                            _ => "HTTP/?",
+                                        };
+                                        info!(
+                                            "SSL event - tgid: {}, command: {}, size: {}, requested: {}, method: {}, version: {}, path: {}, host: {}",
+                                            tgid,
+                                            command.trim_end_matches('\0'),
+                                            size,
+                                            requested,
+                                            req.method,
+                                            version,
+                                            req.path,
+                                            req.host.unwrap_or("-"),
+                                        )
+                                    }
+                                    None => info!(
+                                        "SSL event - tgid: {}, command: {}, direction: {}, size: {}, requested: {}",
+                                        tgid,
+                                        command.trim_end_matches('\0'),
+                                        direction,
+                                        size,
+                                        requested,
+                                    ),
+                                }
+                            }
                         }
                         _ => continue,
                     },
@@ -1127,10 +1156,70 @@ pub async fn read_perf_buffer<T: std::borrow::BorrowMut<aya::maps::MapData>>(
     }
 }
 
+/// Request line and `Host` header parsed from an HTTP/1.x payload.
+#[derive(Debug)]
+pub struct ParsedHttpRequest<'a> {
+    pub method: &'a str,
+    pub path: &'a str,
+    pub version: u8,
+    pub host: Option<&'a str>,
+}
+
+/// Tries to parse the decrypted buffer as an HTTP/1.x request, e.g.:
+///
+/// `GET / HTTP/1.1\r\nHost: www.google.com\r\nUser-Agent: curl/8.20.0\r\nAccept: */*\r\n\r\n`
+///
+/// Returns `None` for non-HTTP payloads (e.g. HTTP/2 binary frames) and never
+/// panics on malformed input.
+#[inline(always)]
+pub fn extract_https_1_payload(payload: &[u8]) -> Option<ParsedHttpRequest<'_>> {
+    let mut headers = [httparse::EMPTY_HEADER; 32];
+    let mut req = httparse::Request::new(&mut headers);
+
+    // Ignore the parse result on purpose: method/path/version are filled as
+    // soon as the request line is parsed, even when the header list overflows
+    // (`TooManyHeaders`) or the payload is truncated.
+    let _ = req.parse(payload);
+
+    let method = req.method?;
+    let path = req.path?;
+    let version = req.version?;
+
+    let host = req
+        .headers
+        .iter()
+        .find(|header| header.name.eq_ignore_ascii_case("host"))
+        .and_then(|header| std::str::from_utf8(header.value).ok());
+
+    Some(ParsedHttpRequest {
+        method,
+        path,
+        version,
+        host,
+    })
+}
 #[cfg(all(test, feature = "network-structs"))]
 mod tests {
     use super::*;
     use bytemuck::Zeroable;
+
+    #[test]
+    fn test_parsing_https_1() {
+        let payload = b"GET / HTTP/1.1\r\nHost: www.google.com\r\nUser-Agent: curl/8.20.0\r\nAccept:*/*\r\n\r\n\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0";
+        let req = extract_https_1_payload(payload).expect("valid HTTP/1.1 request");
+        assert_eq!(req.method, "GET");
+        assert_eq!(req.version, 1);
+        assert_eq!(req.path, "/");
+        assert_eq!(req.host, Some("www.google.com"));
+    }
+
+    #[test]
+    fn test_parsing_non_http_payload_does_not_panic() {
+        // HTTP/2 client connection preface: `HTTP/2.0` is not a valid HTTP/1.x version
+        assert!(extract_https_1_payload(b"PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n").is_none());
+        // Binary frame / zeroed buffer
+        assert!(extract_https_1_payload(&[0u8; 32]).is_none());
+    }
 
     fn event(src_port: u16, direction: u8) -> TcpPacketRegistry {
         let mut event = TcpPacketRegistry::zeroed();
