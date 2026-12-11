@@ -15,8 +15,10 @@ use crate::buffer_type::{
     TimeStampMetrics,
 };
 use crate::constants::{CONNECTION_DIRECTION_EGRESS, CONNECTION_DIRECTION_INGRESS};
+use crate::consumer::extract_https_1_payload;
 use crate::metadata::Metadata;
 use crate::semantic::Semantic;
+use aya::maps::lpm_trie::Key;
 use opentelemetry::KeyValue;
 use opentelemetry::metrics::{Counter, Gauge, Histogram, Meter};
 use tracing::debug;
@@ -74,6 +76,18 @@ pub struct Metrics {
 
     /// Packets dropped by the identity blocklist classifier, tagged by blocked IP.
     pub identity_blocklist_hits_total: Counter<u64>,
+
+    /// HTTPS total requests
+    pub https_total_requests: Counter<u64>,
+
+    /// HTTPS1.x total requests
+    pub https_1_total_requests: Counter<u64>,
+
+    /// Unclassified total requests, includes HTTP2 and HTTP3 requests
+    pub https_unclassified_requests: Counter<u64>,
+
+    /// HTTP Traffic Counter
+    pub https_requested_endpoints: Counter<u64>,
 }
 
 // TODO: introduce a metric called total_tcp_packets total_udp_packets
@@ -197,6 +211,25 @@ impl Metrics {
             .with_description(Semantic::IdentityBlocklistHitsTotal.description())
             .build();
 
+        let https_total_requests = meter
+            .u64_counter(Semantic::HttpsTotalRequests.title())
+            .with_description(Semantic::HttpsTotalRequests.description())
+            .build();
+        let https_1_total_requests = meter
+            .u64_counter(Semantic::Https1TotalRequests.title())
+            .with_description(Semantic::Https1TotalRequests.description())
+            .build();
+
+        let https_unclassified_requests = meter
+            .u64_counter(Semantic::Https1TotalRequests.title())
+            .with_description(Semantic::Https1TotalRequests.description())
+            .build();
+
+        let https_requested_endpoints = meter
+            .u64_counter(Semantic::HttpsRequestedEndpoints.title())
+            .with_description(Semantic::HttpsRequestedEndpoints.description())
+            .build();
+
         Self {
             events_total,
             socket_events_total,
@@ -216,6 +249,10 @@ impl Metrics {
             ssl_write_bytes,
             identity_connections_total,
             identity_blocklist_hits_total,
+            https_1_total_requests,
+            https_total_requests,
+            https_unclassified_requests,
+            https_requested_endpoints,
         }
     }
 
@@ -373,24 +410,87 @@ impl Metrics {
     }
 
     pub fn record_ssl_read_bytes(&self, m: &SslEvent, metadata: &Metadata) {
-        let attrs = self.build_attrs(metadata);
-        debug!(
-            "Building attributes for SSL read metrics. Attributes: {:?}",
-            attrs
-        );
+        if m.size > 0 {
+            let attrs = self.build_attrs(metadata);
+            debug!(
+                "Building attributes for SSL read metrics. Attributes: {:?}",
+                attrs
+            );
 
-        self.events_total.add(1, &attrs);
-        self.ssl_read_bytes.record(m.size as i64, &attrs);
+            self.events_total.add(1, &attrs);
+            self.ssl_read_bytes.record(m.size as i64, &attrs);
+        }
     }
     pub fn record_ssl_write_bytes(&self, m: &SslEvent, metadata: &Metadata) {
-        let attrs = self.build_attrs(metadata);
-        debug!(
-            "Building attributes for SSL write metrics. Attributes: {:?}",
-            attrs
-        );
+        if m.size > 0 {
+            let attrs = self.build_attrs(metadata);
+            debug!(
+                "Building attributes for SSL write metrics. Attributes: {:?}",
+                attrs
+            );
 
-        self.events_total.add(1, &attrs);
-        self.ssl_write_bytes.record(m.size as i64, &attrs);
+            self.events_total.add(1, &attrs);
+            self.ssl_write_bytes.record(m.size as i64, &attrs);
+
+            let n = (m.size as usize).min(m.decrypted_buffer.len());
+            match extract_https_1_payload(&m.decrypted_buffer[..n]) {
+                Some(parsed_req) => {
+                    let version = match parsed_req.version {
+                        // HTTPS 1.0
+                        0 => {
+                            self.https_total_requests.add(1, &attrs);
+                            self.https_1_total_requests.add(1, &attrs);
+                            let mut endpoint_attrs = Vec::with_capacity(2);
+                            let host = parsed_req.host.unwrap_or("");
+
+                            endpoint_attrs.push(KeyValue::new(
+                                "method",
+                                parsed_req.method.to_owned().clone(),
+                            ));
+                            endpoint_attrs.push(KeyValue::new(
+                                "endpoint",
+                                host.to_owned() + &parsed_req.path.to_owned().clone(),
+                            ));
+                            self.https_requested_endpoints.add(1, &endpoint_attrs);
+                        }
+                        // HTTPS 1.1
+                        1 => {
+                            self.https_total_requests.add(1, &attrs);
+                            self.https_1_total_requests.add(1, &attrs);
+                            let mut endpoint_attrs = Vec::with_capacity(2);
+                            let host = parsed_req.host.unwrap_or("");
+
+                            endpoint_attrs.push(KeyValue::new(
+                                "method",
+                                parsed_req.method.to_owned().clone(),
+                            ));
+                            endpoint_attrs.push(KeyValue::new(
+                                "endpoint",
+                                host.to_owned() + &parsed_req.path.to_owned().clone(),
+                            ));
+                            self.https_requested_endpoints.add(1, &endpoint_attrs);
+                        }
+                        // Unsupported protocols
+                        _ => {
+                            self.https_total_requests.add(1, &attrs);
+                            self.https_unclassified_requests.add(1, &attrs);
+                            let mut endpoint_attrs = Vec::with_capacity(2);
+                            let host = parsed_req.host.unwrap_or("");
+                            endpoint_attrs.push(KeyValue::new(
+                                "method",
+                                parsed_req.method.to_owned().clone(),
+                            ));
+                            endpoint_attrs.push(KeyValue::new(
+                                "endpoint",
+                                host.to_owned() + &parsed_req.path.to_owned().clone(),
+                            ));
+                            self.https_requested_endpoints.add(1, &endpoint_attrs);
+                        }
+                    };
+                }
+                None => (),
+            }
+        }
     }
 
     /// Record a new unique connection observed by the identity service.

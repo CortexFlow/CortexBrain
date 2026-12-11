@@ -19,6 +19,11 @@ pub enum Semantic {
     SslWriteBytes,
     IdentityConnectionsTotal,
     IdentityBlocklistHitsTotal,
+    HttpsTotalRequests,
+    Https1TotalRequests,
+    HttpsUnclassifiedRequests,
+    HttpsRequestedEndpoints,
+
 }
 
 impl Semantic {
@@ -40,8 +45,12 @@ impl Semantic {
             Semantic::CpuIdleState => "cpu_idle_state",
             Semantic::SslReadBytes => "ssl_read_bytes",
             Semantic::SslWriteBytes => "ssl_write_bytes",
-            Semantic::IdentityConnectionsTotal => "cortexbrain_identity_connections_total",
-            Semantic::IdentityBlocklistHitsTotal => "cortexbrain_identity_blocklist_hits_total",
+            Semantic::IdentityConnectionsTotal => "identity_connections_total",
+            Semantic::IdentityBlocklistHitsTotal => "identity_blocklist_hits_total",
+            Semantic::Https1TotalRequests => "https_1_requests_total",
+            Semantic::HttpsTotalRequests => "https_total_requests_total",
+            Semantic::HttpsUnclassifiedRequests => "https_unclassified_requests_total",
+            Semantic::HttpsRequestedEndpoints=> "https_requested_endpoints",
         }
     }
     pub fn description(&self) -> &'static str {
@@ -81,6 +90,18 @@ impl Semantic {
             }
             Semantic::IdentityBlocklistHitsTotal => {
                 "Total number of packets dropped by the identity blocklist classifier"
+            }
+            Semantic::HttpsTotalRequests => {
+                "Total number of https requests. HTTPS 2 and HTTPS 3 are not supported right now"
+            }
+            Semantic::Https1TotalRequests => {
+                "Total number of https 1 requests. Includes HTTP1.0 and HTTP1.1"
+            }
+            Semantic::HttpsUnclassifiedRequests => {
+                "Total number of unclassified https requests. Includes HTTP2.0 and HTTP3.0 protocols"
+            }
+            Semantic::HttpsRequestedEndpoints => {
+                "Number of connections per endpoint. Includes only HTTP 1.x connections"
             }
         }
     }
