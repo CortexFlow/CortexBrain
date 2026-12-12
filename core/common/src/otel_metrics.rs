@@ -18,7 +18,6 @@ use crate::constants::{CONNECTION_DIRECTION_EGRESS, CONNECTION_DIRECTION_INGRESS
 use crate::consumer::extract_https_1_payload;
 use crate::metadata::Metadata;
 use crate::semantic::Semantic;
-use aya::maps::lpm_trie::Key;
 use opentelemetry::KeyValue;
 use opentelemetry::metrics::{Counter, Gauge, Histogram, Meter};
 use tracing::debug;
