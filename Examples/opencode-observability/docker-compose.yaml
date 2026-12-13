@@ -1,6 +1,6 @@
 services:
   opencode:
-    image: ghcr.io/anomalyco/opencode
+    image: ghcr.io/anomalyco/opencode:2.5.1
     container_name: opencode
     stop_signal: SIGINT
     restart: unless-stopped
