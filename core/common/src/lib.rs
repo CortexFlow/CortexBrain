@@ -16,7 +16,7 @@ pub mod otel_init;
 pub mod program_handlers;
 pub mod semantic;
 pub mod metadata;
-#[cfg(feature = "buffer-reader")]
+#[cfg(any(feature = "buffer-reader", feature = "monitoring-structs"))]
 pub mod consumer;
 #[cfg(feature = "experimental")]
 pub mod service_discovery;
