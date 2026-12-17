@@ -256,8 +256,25 @@ impl Metrics {
     }
 
     /// Build OpenTelemetry attributes from [`Metadata`].
+    ///
+    /// `host_os` is included only for events that were not resolved to a
+    /// container. Callers that must not export host identity (identity and
+    /// SSL/HTTPS metrics) use [`Self::build_attrs_without_host_os`].
     fn build_attrs(&self, metadata: &Metadata) -> Vec<KeyValue> {
-        let mut attrs = Vec::with_capacity(10);
+        self.build_attrs_with_host_os(metadata, true)
+    }
+
+    /// Build OpenTelemetry attributes without the `host_os` attribute.
+    fn build_attrs_without_host_os(&self, metadata: &Metadata) -> Vec<KeyValue> {
+        self.build_attrs_with_host_os(metadata, false)
+    }
+
+    fn build_attrs_with_host_os(
+        &self,
+        metadata: &Metadata,
+        include_host_os: bool,
+    ) -> Vec<KeyValue> {
+        let mut attrs = Vec::with_capacity(11);
 
         // base
         attrs.push(KeyValue::new(
@@ -279,6 +296,15 @@ impl Metrics {
         //if let Some(ref runtime) = metadata.runtime {
         //    attrs.push(KeyValue::new("container.runtime", runtime.clone()));
         //}
+
+        // host metadata: only for events that have no associated container
+        if include_host_os
+            && metadata.container_id.is_none()
+            && metadata.container_name.is_none()
+            && let Some(ref host_os) = metadata.host_os
+        {
+            attrs.push(KeyValue::new("host_os", host_os.clone()));
+        }
 
         // k8s metadata
         if let Some(ref pod) = metadata.pod_name {
@@ -410,7 +436,7 @@ impl Metrics {
 
     pub fn record_ssl_read_bytes(&self, m: &SslEvent, metadata: &Metadata) {
         if m.size > 0 {
-            let attrs = self.build_attrs(metadata);
+            let attrs = self.build_attrs_without_host_os(metadata);
             debug!(
                 "Building attributes for SSL read metrics. Attributes: {:?}",
                 attrs
@@ -422,7 +448,7 @@ impl Metrics {
     }
     pub fn record_ssl_write_bytes(&self, m: &SslEvent, metadata: &Metadata) {
         if m.size > 0 {
-            let attrs = self.build_attrs(metadata);
+            let attrs = self.build_attrs_without_host_os(metadata);
             debug!(
                 "Building attributes for SSL write metrics. Attributes: {:?}",
                 attrs
@@ -498,7 +524,7 @@ impl Metrics {
     /// [`crate::constants::CONNECTION_DIRECTION_INGRESS`] and
     /// [`crate::constants::CONNECTION_DIRECTION_EGRESS`].
     pub fn record_identity_connection(&self, direction: u8, metadata: &Metadata) {
-        let mut attrs = self.build_attrs(metadata);
+        let mut attrs = self.build_attrs_without_host_os(metadata);
 
         let direction = match direction {
             CONNECTION_DIRECTION_INGRESS => "ingress",

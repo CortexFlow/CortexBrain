@@ -29,6 +29,11 @@ pub struct Metadata {
     pub container_id: Option<String>,
     pub pod_name: Option<String>,
     pub namespace: Option<String>,
+    /// Marker for events that are not associated with a container.
+    ///
+    /// Set by [`Metadata::enrich`] to the fixed value `host_os`; it is not
+    /// inferred from the host and is never read from an environment variable.
+    pub host_os: Option<String>,
 }
 
 impl Metadata {
@@ -46,6 +51,7 @@ impl Metadata {
             container_id: None,
             pod_name: None,
             namespace: None,
+            host_os: None,
         }
     }
 
@@ -63,6 +69,7 @@ impl Metadata {
             && cgid != 0
             && self.try_resolve_from_cgroup_id(cgid, cache).await
         {
+            self.host_os = None;
             return;
         } else {
             debug!("An error occured during cgroup_id resolution.Trying with docker and tgid");
@@ -70,9 +77,21 @@ impl Metadata {
         if let Some(tgid) = self.tgid
             && self.try_resolve_docker(tgid, cache).await
         {
+            self.host_os = None;
             return;
         } else {
             debug!("Cannot resolve tgid with Docker");
+        }
+        self.mark_host_os_if_no_container();
+    }
+
+    /// Tag events that were not resolved to a container with the fixed marker
+    /// value `host_os`.
+    fn mark_host_os_if_no_container(&mut self) {
+        if self.container_id.is_some() || self.container_name.is_some() {
+            self.host_os = None;
+        } else {
+            self.host_os = Some("host_os".to_string());
         }
     }
 
@@ -369,6 +388,43 @@ mod tests {
     fn test_extract_container_id_not_found() {
         let path = "/sys/fs/cgroup/system.slice/systemd-journald.service";
         assert_eq!(extract_container_id_from_path(path), None);
+    }
+
+    #[test]
+    fn from_ebpf_leaves_host_os_unset() {
+        let metadata = Metadata::from_ebpf(Some(42), Some(123), b"worker\0");
+        assert_eq!(metadata.host_os, None);
+    }
+
+    #[test]
+    fn enrich_marks_events_without_container_as_host() {
+        let mut metadata = Metadata::from_ebpf(None, None, b"host-process");
+        metadata.mark_host_os_if_no_container();
+        assert_eq!(
+            metadata.host_os.as_deref(),
+            Some("host_os"),
+            "host events must carry the fixed host_os marker"
+        );
+    }
+
+    #[test]
+    fn enrich_does_not_mark_events_with_container_as_host() {
+        for (container_name, container_id) in [
+            (Some("container-a".to_string()), None),
+            (None, Some("container-id".to_string())),
+        ] {
+            let mut metadata = Metadata::from_ebpf(Some(42), Some(123), b"worker\0");
+            metadata.container_name = container_name;
+            metadata.container_id = container_id;
+            metadata.host_os = Some("stale-os".to_string());
+
+            metadata.mark_host_os_if_no_container();
+
+            assert_eq!(
+                metadata.host_os, None,
+                "container events must not be tagged as host"
+            );
+        }
     }
 
     #[test]

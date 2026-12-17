@@ -824,7 +824,8 @@ impl Consumer {
 
                 match exporter {
                     "otlp" => {
-                        let metadata = Metadata::from_ebpf(None, None, &[]);
+                        let mut metadata = Metadata::from_ebpf(None, None, &[]);
+                        metadata.enrich(&cache).await;
                         metrics.record_cpu_idle(&cpu_idle, &metadata);
                     }
                     _ => continue,
