@@ -3,7 +3,104 @@ use k8s_openapi::api::core::v1::Pod;
 use kube::api::ObjectList;
 use kube::{Api, Client};
 use std::collections::HashMap;
+use std::sync::{LazyLock, Mutex, MutexGuard};
 use tracing::debug;
+
+/// Maximum number of `(tgid, cgroup)` entries kept by [`RequestsCache`].
+const REQUESTS_CACHE_SIZE: usize = 500;
+
+#[derive(Clone, Debug)]
+struct RequestsCacheEntry {
+    cgroup: String,
+    frequency: u64,
+    last_used: u64,
+}
+
+/// LFU cache mapping a process `tgid` to the cgroup path read from procfs.
+///
+/// The cache is filled lazily by the request flow: callers check it before
+/// reading `/proc/<tgid>/cgroup` and insert the path on a miss.
+///
+/// NOTE: currently it is populated and consulted only by
+/// [`crate::metadata::Metadata::try_resolve_docker`]. The cgroup_id/Kubernetes
+/// path (`try_resolve_from_cgroup_id`) does not use it yet and should be
+/// extended to do so.
+#[derive(Clone, Debug)]
+pub struct RequestsCache {
+    entries: HashMap<u32, RequestsCacheEntry>,
+    clock: u64,
+}
+
+impl Default for RequestsCache {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl RequestsCache {
+    pub fn new() -> Self {
+        Self {
+            entries: HashMap::new(),
+            clock: 0,
+        }
+    }
+
+    /// Return the cached cgroup for `tgid`, updating its LFU metadata.
+    pub fn get(&mut self, tgid: u32) -> Option<&str> {
+        self.clock = self.clock.saturating_add(1);
+        let clock = self.clock;
+        let entry = self.entries.get_mut(&tgid)?;
+        entry.frequency = entry.frequency.saturating_add(1);
+        entry.last_used = clock;
+        Some(entry.cgroup.as_str())
+    }
+
+    /// Insert or update the cgroup associated with `tgid`.
+    pub fn insert(&mut self, tgid: u32, cgroup: String) {
+        self.clock = self.clock.saturating_add(1);
+        let clock = self.clock;
+
+        if let Some(entry) = self.entries.get_mut(&tgid) {
+            entry.cgroup = cgroup;
+            entry.last_used = clock;
+            return;
+        }
+
+        if self.entries.len() >= REQUESTS_CACHE_SIZE
+            && let Some(key) = self
+                .entries
+                .iter()
+                .min_by_key(|(_, entry)| (entry.frequency, entry.last_used))
+                .map(|(tgid, _)| *tgid)
+        {
+            self.entries.remove(&key);
+        }
+
+        self.entries.insert(
+            tgid,
+            RequestsCacheEntry {
+                cgroup,
+                frequency: 1,
+                last_used: clock,
+            },
+        );
+    }
+
+    /// Number of entries currently stored.
+    pub fn len(&self) -> usize {
+        self.entries.len()
+    }
+}
+
+static REQUESTS_CACHE: LazyLock<Mutex<RequestsCache>> =
+    LazyLock::new(|| Mutex::new(RequestsCache::new()));
+
+/// Lock the process-wide request cache, recovering from a poisoned mutex.
+pub(crate) fn lock_requests_cache() -> MutexGuard<'static, RequestsCache> {
+    REQUESTS_CACHE
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
 
 #[derive(Clone, Debug, Default)]
 pub struct ServiceCache {
@@ -115,5 +212,66 @@ impl ServiceCache {
         } else {
             None
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn requests_cache_lifecycle() {
+        let mut cache = RequestsCache::new();
+
+        assert_eq!(cache.len(), 0);
+        assert_eq!(cache.get(42), None);
+
+        cache.insert(42, "/docker/first".to_string());
+        assert_eq!(cache.len(), 1);
+        assert_eq!(cache.get(42), Some("/docker/first"));
+
+        cache.insert(42, "/docker/second".to_string());
+        assert_eq!(cache.len(), 1);
+        assert_eq!(cache.get(42), Some("/docker/second"));
+    }
+
+    #[test]
+    fn requests_cache_evicts_least_frequently_used_entry() {
+        let mut cache = RequestsCache::new();
+        for tgid in 1..=REQUESTS_CACHE_SIZE as u32 {
+            cache.insert(tgid, format!("/cgroup/{tgid}"));
+        }
+
+        // Give every entry a distinct frequency: tgid 1 -> 2, ..., N -> N+1.
+        for tgid in 1..=REQUESTS_CACHE_SIZE as u32 {
+            for _ in 0..tgid {
+                assert!(cache.get(tgid).is_some());
+            }
+        }
+
+        let newest = REQUESTS_CACHE_SIZE as u32 + 1;
+        let newest_cgroup = format!("/cgroup/{newest}");
+        cache.insert(newest, newest_cgroup.clone());
+
+        assert_eq!(cache.len(), REQUESTS_CACHE_SIZE);
+        assert_eq!(
+            cache.get(1),
+            None,
+            "least frequently used entry must be evicted"
+        );
+        assert_eq!(cache.get(2), Some("/cgroup/2"));
+        assert_eq!(cache.get(newest), Some(newest_cgroup.as_str()));
+    }
+
+    #[test]
+    fn lock_requests_cache_recovers_from_poison() {
+        let _ = std::thread::spawn(|| {
+            let _guard = REQUESTS_CACHE.lock().unwrap();
+            panic!("poison the request cache mutex");
+        })
+        .join();
+
+        let guard = lock_requests_cache();
+        assert_eq!(guard.len(), 0);
     }
 }
