@@ -17,6 +17,13 @@ pub enum ContainerRuntime {
     Unknown,
 }
 
+/// Result of a [`RequestsCache`] lookup performed during metadata enrichment.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RequestCacheOutcome {
+    Hit,  // The tgid was present in the request cache.
+    Miss, // The tgid was not present in the request cache.
+}
+
 /// Process / container metadata enriched by service discovery.
 /// Built from raw eBPF data and enriched with a cgroup -> Docker -> K8s lookup.
 #[derive(Debug, Clone)]
@@ -30,6 +37,7 @@ pub struct Metadata {
     pub pod_name: Option<String>,
     pub namespace: Option<String>,
     pub host_os: Option<String>, //Marker for events that are not associated with a container.
+    pub request_cache_outcome: Option<RequestCacheOutcome>, // outcome from the request cache. can ebe Hit or Miss
 }
 
 impl Metadata {
@@ -48,6 +56,7 @@ impl Metadata {
             pod_name: None,
             namespace: None,
             host_os: None,
+            request_cache_outcome: None,
         }
     }
 
@@ -61,6 +70,7 @@ impl Metadata {
     /// [`Self::try_resolve_docker`]. The cgroup_id/Kubernetes path does not use it
     /// yet and should be extended to do so.
     pub async fn enrich(&mut self, cache: &Arc<RwLock<ServiceCache>>) {
+        self.request_cache_outcome = None;
         if let Some(cgid) = self.cgroup_id
             && cgid != 0
             && self.try_resolve_from_cgroup_id(cgid, cache).await
@@ -156,6 +166,11 @@ impl Metadata {
             let mut requests_cache = lock_requests_cache();
             requests_cache.get(tgid).map(str::to_owned)
         };
+        self.request_cache_outcome = Some(if cached_cgroup.is_some() {
+            RequestCacheOutcome::Hit
+        } else {
+            RequestCacheOutcome::Miss
+        });
 
         let cgroup_path = match cached_cgroup {
             Some(cgroup_path) => cgroup_path,
@@ -390,6 +405,7 @@ mod tests {
     fn from_ebpf_leaves_host_os_unset() {
         let metadata = Metadata::from_ebpf(Some(42), Some(123), b"worker\0");
         assert_eq!(metadata.host_os, None);
+        assert_eq!(metadata.request_cache_outcome, None);
     }
 
     #[test]
