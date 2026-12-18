@@ -29,11 +29,7 @@ pub struct Metadata {
     pub container_id: Option<String>,
     pub pod_name: Option<String>,
     pub namespace: Option<String>,
-    /// Marker for events that are not associated with a container.
-    ///
-    /// Set by [`Metadata::enrich`] to the fixed value `host_os`; it is not
-    /// inferred from the host and is never read from an environment variable.
-    pub host_os: Option<String>,
+    pub host_os: Option<String>, //Marker for events that are not associated with a container.
 }
 
 impl Metadata {
