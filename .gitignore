@@ -169,3 +169,4 @@ bindings.rs
 site/
 *.jsonc
 *.txt
+.swp
