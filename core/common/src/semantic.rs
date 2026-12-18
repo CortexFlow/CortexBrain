@@ -23,6 +23,8 @@ pub enum Semantic {
     Https1TotalRequests,
     HttpsUnclassifiedRequests,
     HttpsRequestedEndpoints,
+    RequestCacheHit, // debugging cf team. Handles semantics for Request cache layer
+    RequestCacheMiss // debugging cf team. Handles semantics for Request cache layer
 
 }
 
@@ -51,6 +53,8 @@ impl Semantic {
             Semantic::HttpsTotalRequests => "https_total_requests_total",
             Semantic::HttpsUnclassifiedRequests => "https_unclassified_requests_total",
             Semantic::HttpsRequestedEndpoints=> "https_requested_endpoints",
+            Semantic::RequestCacheHit=>"request_cache_hit_total",
+            Semantic::RequestCacheMiss=>"request_cache_miss_total",
         }
     }
     pub fn description(&self) -> &'static str {
@@ -102,6 +106,12 @@ impl Semantic {
             }
             Semantic::HttpsRequestedEndpoints => {
                 "Number of connections per endpoint. Includes only HTTP 1.x connections"
+            }
+            Semantic::RequestCacheHit=>{
+                "Total number of the request cache Hit"
+            }
+            Semantic::RequestCacheMiss=>{
+                "Total number of the request cache miss"
             }
         }
     }

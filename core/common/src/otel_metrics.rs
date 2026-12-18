@@ -87,6 +87,10 @@ pub struct Metrics {
 
     /// HTTP Traffic Counter
     pub https_requested_endpoints: Counter<u64>,
+
+    // debugging metrics for CF development
+    pub request_cache_hit: Counter<u64>,
+    pub request_cache_miss: Counter<u64>,
 }
 
 // TODO: introduce a metric called total_tcp_packets total_udp_packets
@@ -228,6 +232,15 @@ impl Metrics {
             .u64_counter(Semantic::HttpsRequestedEndpoints.title())
             .with_description(Semantic::HttpsRequestedEndpoints.description())
             .build();
+        let request_cache_hit = meter
+            .u64_counter(Semantic::RequestCacheHit.title())
+            .with_description(Semantic::RequestCacheHit.description())
+            .build();
+
+        let request_cache_miss = meter
+            .u64_counter(Semantic::RequestCacheMiss.title())
+            .with_description(Semantic::RequestCacheMiss.description())
+            .build();
 
         Self {
             events_total,
@@ -252,6 +265,8 @@ impl Metrics {
             https_total_requests,
             https_unclassified_requests,
             https_requested_endpoints,
+            request_cache_hit,
+            request_cache_miss,
         }
     }
 
@@ -550,5 +565,17 @@ impl Metrics {
         );
 
         self.identity_blocklist_hits_total.add(1, &attrs);
+    }
+
+    // debugging internal metric for cache hit
+    pub fn record_request_cache_hit(&self) {
+        let attrs = [KeyValue::new("no attributes", "None")];
+        self.request_cache_hit.add(1, &attrs);
+    }
+
+    //debugging internal metric for cache miss
+    pub fn record_request_cache_miss(&self) {
+        let attrs = [KeyValue::new("no attributes", "None")];
+        self.request_cache_miss.add(1, &attrs);
     }
 }
