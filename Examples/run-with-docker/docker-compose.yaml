@@ -15,6 +15,8 @@ services:
       - OTEL_EXPORTER_OTLP_PROTOCOL=grpc
       - LIBSSL_PATH=/host/usr/lib/x86_64-linux-gnu/libssl.so.3
       - DEFAULT_MAP_READING_TIME=100
+      - CF_OTLP_LOG_LEVEL=info
+      - CF_DEBUG_LEVEL=info
     volumes:
       - type: bind
         source: /sys/fs/bpf
@@ -46,6 +48,8 @@ services:
       - OTEL_RESOURCE_ATTRIBUTES=service.namespace=cortexflow,service.version=0.1.5
       - DEFAULT_MAP_READING_TIME=100
       - BLOCKLIST_FILE=/etc/cortexbrain/blocklist
+      - CF_OTLP_LOG_LEVEL=info
+      - CF_DEBUG_LEVEL=info
     volumes:
       - type: bind
         source: /sys/fs/bpf

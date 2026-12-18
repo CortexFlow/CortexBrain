@@ -21,8 +21,9 @@ use crate::buffer_type::{
 #[cfg(feature = "network-structs")]
 use crate::constants::DEFAULT_IDENTITY_FLOW_CACHE_CAPACITY;
 use crate::constants::DEFAULT_MAP_READING_TIME;
+use crate::constants::ENABLE_DEV_PERFORMANCE_METRICS;
 #[cfg(feature = "monitoring-structs")]
-use crate::metadata::Metadata;
+use crate::metadata::{Metadata, RequestCacheOutcome};
 #[cfg(feature = "monitoring-structs")]
 use crate::otel_metrics::Metrics;
 use crate::service_cache::ServiceCache;
@@ -128,6 +129,21 @@ impl IdentityFlowTracker {
     /// Total number of flows evicted because the cache was full.
     pub fn evictions(&self) -> u64 {
         self.evictions
+    }
+}
+
+#[cfg(feature = "monitoring-structs")]
+fn record_request_cache_metrics(metrics: &Metrics, metadata: &Metadata) {
+    let enabled = std::env::var(ENABLE_DEV_PERFORMANCE_METRICS)
+        .ok()
+        .as_deref()
+        == Some("true");
+    if enabled {
+        match metadata.request_cache_outcome {
+            Some(RequestCacheOutcome::Hit) => metrics.record_request_cache_hit(),
+            Some(RequestCacheOutcome::Miss) => metrics.record_request_cache_miss(),
+            None => {}
+        }
     }
 }
 
@@ -289,6 +305,7 @@ impl Consumer {
                             Metadata::from_ebpf(Some(pl.pid), Some(pl.cgroup_id), &pl.command);
                         if let Some(cache) = &cache {
                             metadata.enrich(cache).await;
+                            record_request_cache_metrics(&metrics, &metadata);
                         }
 
                         metrics.record_identity_connection(pl.direction, &metadata);
@@ -484,6 +501,7 @@ impl Consumer {
                             &packet_loss.comm,
                         );
                         metadata.enrich(&cache).await;
+                        record_request_cache_metrics(&metrics, &metadata);
                         metrics.record_packet_loss_metrics(&packet_loss, &metadata);
                     }
                     _ => continue,
@@ -557,6 +575,7 @@ impl Consumer {
                             &time_stamp_event.comm,
                         );
                         metadata.enrich(&cache).await;
+                        record_request_cache_metrics(&metrics, &metadata);
                         metrics.record_timestamp_metrics(&time_stamp_event, &metadata);
                     }
                     _ => continue,
@@ -614,6 +633,7 @@ impl Consumer {
                             &cpu_freq_metrics.command,
                         );
                         metadata.enrich(&cache).await;
+                        record_request_cache_metrics(&metrics, &metadata);
                         metrics.record_cpu_bytes_alloc(&cpu_freq_metrics, &metadata);
                     }
                     _ => continue,
@@ -667,6 +687,7 @@ impl Consumer {
                             &mem_alloc.command,
                         );
                         metadata.enrich(&cache).await;
+                        record_request_cache_metrics(&metrics, &metadata);
                         metrics.record_enter_mem_alloc(&mem_alloc, &metadata);
                     }
                     _ => continue,
@@ -722,6 +743,7 @@ impl Consumer {
                             &sched_stat_wait.command,
                         );
                         metadata.enrich(&cache).await;
+                        record_request_cache_metrics(&metrics, &metadata);
                         metrics.record_sched_stat_wait(&sched_stat_wait, &metadata);
                     }
                     _ => continue,
@@ -776,6 +798,7 @@ impl Consumer {
                             &sched_stat_runtime.command,
                         );
                         metadata.enrich(&cache).await;
+                        record_request_cache_metrics(&metrics, &metadata);
                         metrics.record_sched_stat_runtime(&sched_stat_runtime, &metadata);
                     }
                     _ => continue,
@@ -824,7 +847,9 @@ impl Consumer {
 
                 match exporter {
                     "otlp" => {
-                        let metadata = Metadata::from_ebpf(None, None, &[]);
+                        let mut metadata = Metadata::from_ebpf(None, None, &[]);
+                        metadata.enrich(&cache).await;
+                        record_request_cache_metrics(&metrics, &metadata);
                         metrics.record_cpu_idle(&cpu_idle, &metadata);
                     }
                     _ => continue,
@@ -883,6 +908,7 @@ impl Consumer {
                                 &ssl_event.comm,
                             );
                             metadata.enrich(&cache).await;
+                            record_request_cache_metrics(&metrics, &metadata);
                             metrics.record_ssl_read_bytes(&ssl_event, &metadata);
                             let tgid = ssl_event.tgid;
                             let command = String::from_utf8_lossy(&ssl_event.comm);
@@ -905,6 +931,7 @@ impl Consumer {
                                 &ssl_event.comm,
                             );
                             metadata.enrich(&cache).await;
+                            record_request_cache_metrics(&metrics, &metadata);
                             metrics.record_ssl_write_bytes(&ssl_event, &metadata);
                             let tgid = ssl_event.tgid;
                             let command = String::from_utf8_lossy(&ssl_event.comm);

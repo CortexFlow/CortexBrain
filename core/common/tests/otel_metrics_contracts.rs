@@ -81,6 +81,8 @@ fn packet_loss_counts_events_and_exports_process_and_container_attributes() {
     metadata.container_id = Some("container-id".into());
     metadata.pod_name = Some("pod-a".into());
     metadata.namespace = Some("team-a".into());
+    // A stale host_os must never leak onto container-tagged series.
+    metadata.host_os = Some("host_os".to_string());
 
     let snapshot = collect(|metrics| {
         let mut event = PacketLossMetrics::zeroed();
@@ -107,6 +109,10 @@ fn packet_loss_counts_events_and_exports_process_and_container_attributes() {
     ] {
         assert!(attrs.contains(&expected), "missing {expected:?}");
     }
+    assert!(
+        attrs.iter().all(|attr| attr.key.as_str() != "host_os"),
+        "container events must not carry host_os: {attrs:?}"
+    );
 }
 
 #[test]
@@ -125,6 +131,34 @@ fn latency_histogram_aggregates_observations_without_optional_attributes() {
     assert_eq!(attrs.len(), 2);
     assert!(attrs.contains(&KeyValue::new("tgid", -1_i64)));
     assert!(attrs.contains(&KeyValue::new("command", "host-process")));
+}
+
+#[test]
+fn host_events_export_host_os_without_container_attributes() {
+    let mut metadata = Metadata::from_ebpf(Some(42), None, b"host-process");
+    metadata.host_os = Some("host_os".to_string());
+
+    let snapshot = collect(|metrics| {
+        let mut event = TimeStampMetrics::zeroed();
+        event.delta_us = 5;
+        metrics.record_timestamp_metrics(&event, &metadata);
+    });
+
+    let attrs = sum(&snapshot, "events_total", 1);
+    assert_eq!(attrs.len(), 3);
+    assert!(attrs.contains(&KeyValue::new("host_os", "host_os")));
+    assert!(
+        attrs
+            .iter()
+            .all(|attr| !attr.key.as_str().starts_with("container.")),
+        "host events must not carry container attributes: {attrs:?}"
+    );
+    assert!(
+        attrs
+            .iter()
+            .all(|attr| !attr.key.as_str().starts_with("k8s.")),
+        "host events must not carry k8s attributes: {attrs:?}"
+    );
 }
 
 #[test]
@@ -207,17 +241,18 @@ fn cpu_idle_and_ssl_events_keep_their_dedicated_series() {
 }
 
 #[test]
-fn identity_connections_are_prefixed_and_partitioned_by_direction() {
-    let metadata = Metadata::from_ebpf(Some(10), None, b"proxy");
+fn identity_connections_are_partitioned_by_direction() {
+    let mut metadata = Metadata::from_ebpf(Some(10), None, b"proxy");
+    metadata.host_os = Some("host_os".to_string());
     let snapshot = collect(|metrics| {
         metrics.record_identity_connection(CONNECTION_DIRECTION_INGRESS, &metadata);
         metrics.record_identity_connection(CONNECTION_DIRECTION_EGRESS, &metadata);
     });
 
     let AggregatedMetrics::U64(MetricData::Sum(sum)) =
-        metric(&snapshot, "cortexbrain_identity_connections_total").data()
+        metric(&snapshot, "identity_connections_total").data()
     else {
-        panic!("cortexbrain_identity_connections_total should be a u64 counter");
+        panic!("identity_connections_total should be a u64 counter");
     };
     let points: Vec<_> = sum.data_points().collect();
     assert_eq!(points.len(), 2);
@@ -233,14 +268,65 @@ fn identity_connections_are_prefixed_and_partitioned_by_direction() {
                 .attributes()
                 .any(|attr| attr == &KeyValue::new("direction", "egress"))
     }));
+    for point in points {
+        assert!(
+            point
+                .attributes()
+                .all(|attr| attr.key.as_str() != "host_os"),
+            "identity metrics must not carry host_os"
+        );
+    }
 }
 
 #[test]
-fn identity_blocklist_hits_are_prefixed_and_tagged_by_blocked_ip() {
+fn identity_blocklist_hits_are_tagged_by_blocked_ip() {
     let snapshot = collect(|metrics| {
         metrics.record_identity_blocklist_hit("192.0.2.10");
     });
 
-    let attrs = sum(&snapshot, "cortexbrain_identity_blocklist_hits_total", 1);
+    let attrs = sum(&snapshot, "identity_blocklist_hits_total", 1);
     assert!(attrs.contains(&KeyValue::new("blocked_ip", "192.0.2.10")));
+}
+
+#[test]
+fn ssl_and_https_metrics_do_not_export_host_os() {
+    let mut metadata = Metadata::from_ebpf(Some(11), None, b"curl");
+    metadata.host_os = Some("host_os".to_string());
+    let request = b"GET /health HTTP/1.1\r\nHost: example.com\r\n\r\n";
+
+    let snapshot = collect(|metrics| {
+        let mut event = SslEvent::zeroed();
+        event.size = request.len() as i32;
+        event.decrypted_buffer[..request.len()].copy_from_slice(request);
+        metrics.record_ssl_write_bytes(&event, &metadata);
+
+        event.size = 64;
+        metrics.record_ssl_read_bytes(&event, &metadata);
+    });
+
+    for (name, attrs) in [
+        ("events_total", sum(&snapshot, "events_total", 2)),
+        ("ssl_read_bytes", gauge(&snapshot, "ssl_read_bytes", 64)),
+        (
+            "ssl_write_bytes",
+            gauge(&snapshot, "ssl_write_bytes", request.len() as i64),
+        ),
+        (
+            "https_total_requests_total",
+            sum(&snapshot, "https_total_requests_total", 1),
+        ),
+        (
+            "https_1_requests_total",
+            sum(&snapshot, "https_1_requests_total", 1),
+        ),
+        (
+            "https_requested_endpoints",
+            sum(&snapshot, "https_requested_endpoints", 1),
+        ),
+    ] {
+        assert!(
+            attrs.iter().all(|attr| attr.key.as_str() != "host_os"),
+            "{name} must not carry host_os: {attrs:?}"
+        );
+    }
 }

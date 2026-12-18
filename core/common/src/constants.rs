@@ -37,3 +37,7 @@ pub const IDENTITY_FLOW_CACHE_CAPACITY: &str = "IDENTITY_FLOW_CACHE_CAPACITY";
 
 /// Default number of identity flows tracked before LRU eviction kicks in.
 pub const DEFAULT_IDENTITY_FLOW_CACHE_CAPACITY: usize = 65_536;
+
+/// Enable development performance settings
+/// This setting enables request_cache_hit and request_cache_miss metrics for development testing
+pub const ENABLE_DEV_PERFORMANCE_METRICS: &str = "ENABLE_DEV_PERFORMANCE_METRICS"; // default value is placed to false to not enable the setting accidentaly

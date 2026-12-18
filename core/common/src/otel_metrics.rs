@@ -87,6 +87,10 @@ pub struct Metrics {
 
     /// HTTP Traffic Counter
     pub https_requested_endpoints: Counter<u64>,
+
+    // debugging metrics for CF development
+    pub request_cache_hit: Counter<u64>,
+    pub request_cache_miss: Counter<u64>,
 }
 
 // TODO: introduce a metric called total_tcp_packets total_udp_packets
@@ -228,6 +232,15 @@ impl Metrics {
             .u64_counter(Semantic::HttpsRequestedEndpoints.title())
             .with_description(Semantic::HttpsRequestedEndpoints.description())
             .build();
+        let request_cache_hit = meter
+            .u64_counter(Semantic::RequestCacheHit.title())
+            .with_description(Semantic::RequestCacheHit.description())
+            .build();
+
+        let request_cache_miss = meter
+            .u64_counter(Semantic::RequestCacheMiss.title())
+            .with_description(Semantic::RequestCacheMiss.description())
+            .build();
 
         Self {
             events_total,
@@ -252,12 +265,31 @@ impl Metrics {
             https_total_requests,
             https_unclassified_requests,
             https_requested_endpoints,
+            request_cache_hit,
+            request_cache_miss,
         }
     }
 
     /// Build OpenTelemetry attributes from [`Metadata`].
+    ///
+    /// `host_os` is included only for events that were not resolved to a
+    /// container. Callers that must not export host identity (identity and
+    /// SSL/HTTPS metrics) use [`Self::build_attrs_without_host_os`].
     fn build_attrs(&self, metadata: &Metadata) -> Vec<KeyValue> {
-        let mut attrs = Vec::with_capacity(10);
+        self.build_attrs_with_host_os(metadata, true)
+    }
+
+    /// Build OpenTelemetry attributes without the `host_os` attribute.
+    fn build_attrs_without_host_os(&self, metadata: &Metadata) -> Vec<KeyValue> {
+        self.build_attrs_with_host_os(metadata, false)
+    }
+
+    fn build_attrs_with_host_os(
+        &self,
+        metadata: &Metadata,
+        include_host_os: bool,
+    ) -> Vec<KeyValue> {
+        let mut attrs = Vec::with_capacity(11);
 
         // base
         attrs.push(KeyValue::new(
@@ -279,6 +311,15 @@ impl Metrics {
         //if let Some(ref runtime) = metadata.runtime {
         //    attrs.push(KeyValue::new("container.runtime", runtime.clone()));
         //}
+
+        // host metadata: only for events that have no associated container
+        if include_host_os
+            && metadata.container_id.is_none()
+            && metadata.container_name.is_none()
+            && let Some(ref host_os) = metadata.host_os
+        {
+            attrs.push(KeyValue::new("host_os", host_os.clone()));
+        }
 
         // k8s metadata
         if let Some(ref pod) = metadata.pod_name {
@@ -410,7 +451,7 @@ impl Metrics {
 
     pub fn record_ssl_read_bytes(&self, m: &SslEvent, metadata: &Metadata) {
         if m.size > 0 {
-            let attrs = self.build_attrs(metadata);
+            let attrs = self.build_attrs_without_host_os(metadata);
             debug!(
                 "Building attributes for SSL read metrics. Attributes: {:?}",
                 attrs
@@ -422,7 +463,7 @@ impl Metrics {
     }
     pub fn record_ssl_write_bytes(&self, m: &SslEvent, metadata: &Metadata) {
         if m.size > 0 {
-            let attrs = self.build_attrs(metadata);
+            let attrs = self.build_attrs_without_host_os(metadata);
             debug!(
                 "Building attributes for SSL write metrics. Attributes: {:?}",
                 attrs
@@ -498,7 +539,7 @@ impl Metrics {
     /// [`crate::constants::CONNECTION_DIRECTION_INGRESS`] and
     /// [`crate::constants::CONNECTION_DIRECTION_EGRESS`].
     pub fn record_identity_connection(&self, direction: u8, metadata: &Metadata) {
-        let mut attrs = self.build_attrs(metadata);
+        let mut attrs = self.build_attrs_without_host_os(metadata);
 
         let direction = match direction {
             CONNECTION_DIRECTION_INGRESS => "ingress",
@@ -524,5 +565,17 @@ impl Metrics {
         );
 
         self.identity_blocklist_hits_total.add(1, &attrs);
+    }
+
+    // debugging internal metric for cache hit
+    pub fn record_request_cache_hit(&self) {
+        let attrs = [KeyValue::new("no attributes", "None")];
+        self.request_cache_hit.add(1, &attrs);
+    }
+
+    //debugging internal metric for cache miss
+    pub fn record_request_cache_miss(&self) {
+        let attrs = [KeyValue::new("no attributes", "None")];
+        self.request_cache_miss.add(1, &attrs);
     }
 }
