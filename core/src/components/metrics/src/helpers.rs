@@ -210,6 +210,15 @@ fn attach_ssl_uprobes(bpf: &Arc<Mutex<Ebpf>>, attached: &mut HashSet<(u64, u64)>
     }
 }
 
+/// Pages per per-CPU perf ring (must be a power of two).
+///
+/// aya defaults to 2 pages (8 KiB): ~340 of the smallest events, ~145 MemAlloc
+/// events. With the reader polling every 100 ms, a tracepoint firing a few thousand
+/// times per second on one CPU overflows that between two polls. 16 pages
+/// (64 KiB per CPU per perf map) kept up with ~10k mmap events/s on one CPU
+/// without drops in testing.
+const PERF_BUFFER_PAGES: usize = 16;
+
 /// Listen for eBPF perf-buffer events and record OpenTelemetry metrics.
 ///
 /// This function bridges the eBPF perf-buffer layer with the OpenTelemetry
@@ -238,17 +247,17 @@ pub async fn event_listener(bpf_maps: BpfMapsData, meter: Meter) -> Result<(), a
 
     for cpu_id in cpu_count {
         for (name, (perf_event_array, perf_event_buffer)) in maps.iter_mut() {
-            let buf = perf_event_array.open(cpu_id, None).map_err(|e| {
-                anyhow!(
-                    "Cannot create perf_event_array buffer from perf_event_array. Reason: {}",
-                    e
-                )
-            })?;
+            let buf = perf_event_array
+                .open(cpu_id, Some(PERF_BUFFER_PAGES))
+                .map_err(|e| {
+                    anyhow!(
+                        "Cannot create perf_event_array buffer from perf_event_array. Reason: {}",
+                        e
+                    )
+                })?;
             info!(
-                "Buffer created for map {:?} on cpu_id {:?}. Buffer size: {}",
-                name,
-                cpu_id,
-                std::mem::size_of_val(&buf)
+                "Buffer created for map {:?} on cpu_id {:?}. Ring size: {} pages",
+                name, cpu_id, PERF_BUFFER_PAGES
             );
             perf_event_buffer.push(buf);
         }
