@@ -38,9 +38,7 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 #[cfg(feature = "buffer-reader")]
 use tokio::sync::RwLock;
-#[cfg(feature = "monitoring-structs")]
-use tracing::debug;
-#[cfg(feature = "network-structs")]
+#[cfg(any(feature = "network-structs", feature = "monitoring-structs"))]
 use tracing::info;
 use tracing::{error, warn};
 
@@ -522,7 +520,7 @@ impl Consumer {
                 let sk_ack_backlog = packet_loss.sk_ack_backlog;
                 let sk_receive_buffer_size = packet_loss.sk_receive_buffer_size;
 
-                debug!(
+                info!(
                     "tgid: {}, comm: {}, ts_us: {}, sk_drops: {}, sk_err: {}, sk_err_soft: {}, sk_backlog_len: {}, 
                     sk_write_memory_queued: {}, sk_ack_backlog: {}, sk_receive_buffer_size: {}",
                     tgid,
@@ -592,7 +590,7 @@ impl Consumer {
                 let lport = time_stamp_event.lport;
                 let dport_be = time_stamp_event.dport_be;
                 let af = time_stamp_event.af;
-                debug!(
+                info!(
                     "TimeStampEvent - delta_us: {}, ts_us: {}, tgid: {}, comm: {}, lport: {}, dport_be: {}, af: {}",
                     delta_us, ts_us, tgid, comm, lport, dport_be, af
                 );
@@ -646,7 +644,7 @@ impl Consumer {
                 let bytes_alloc = cpu_freq_metrics.bytes_alloc;
                 let pid = cpu_freq_metrics.pid;
                 let command = cpu_freq_metrics.command;
-                debug!(
+                info!(
                     "Cpu Bytes alloc: {} pid : {} command: {:?}",
                     bytes_alloc, pid, command
                 );
@@ -702,7 +700,7 @@ impl Consumer {
                 let addr = mem_alloc.addr;
                 let length = mem_alloc.length;
 
-                debug!(
+                info!(
                     "MemAlloc - tgid: {}, command: {}, addr: {}, length: {}",
                     tgid, command, addr, length
                 );
@@ -757,7 +755,7 @@ impl Consumer {
                 let command = String::from_utf8_lossy(&sched_stat_wait.command);
                 let delay = sched_stat_wait.delay;
 
-                debug!(
+                info!(
                     "SchedStatWait - tgid: {}, command: {}, delay: {}",
                     tgid, command, delay
                 );
@@ -812,7 +810,7 @@ impl Consumer {
                 let command = String::from_utf8_lossy(&sched_stat_runtime.command);
                 let runtime = sched_stat_runtime.runtime;
 
-                debug!(
+                info!(
                     "SchedStatRuntime - tgid: {}, command: {}, runtime: {}",
                     tgid, command, runtime
                 );
@@ -862,7 +860,7 @@ impl Consumer {
                 let cpu_id = cpu_idle.cpu_id;
                 let state = cpu_idle.state;
 
-                debug!(
+                info!(
                     "CpuIdle state changed - cpu_id: {}, state: {}",
                     cpu_id, state
                 );
@@ -919,7 +917,7 @@ impl Consumer {
                             let size = ssl_event.size;
                             let requested = ssl_event.requested;
                             if size > 0 {
-                                debug!(
+                                info!(
                                     "SSL event: - tgid: {},- command : {}, - direction: {}, - size: {} , - requested : {}",
                                     tgid, command, direction, size, requested
                                 );
@@ -952,7 +950,7 @@ impl Consumer {
                                             1 => "HTTP/1.1",
                                             _ => "HTTP/?",
                                         };
-                                        debug!(
+                                        info!(
                                             "SSL event - tgid: {}, command: {}, size: {}, requested: {}, method: {}, version: {}, path: {}, host: {}",
                                             tgid,
                                             command.trim_end_matches('\0'),
@@ -964,7 +962,7 @@ impl Consumer {
                                             req.host.unwrap_or("-"),
                                         )
                                     }
-                                    None => debug!(
+                                    None => info!(
                                         "SSL event - tgid: {}, command: {}, direction: {}, size: {}, requested: {}",
                                         tgid,
                                         command.trim_end_matches('\0'),
@@ -995,7 +993,7 @@ const MAX_READS_PER_RING_PER_POLL: usize = 64;
 /// Every `DEFAULT_MAP_READING_TIME` milliseconds (5000 ms when the variable is unset)
 /// it drains every per-CPU ring, `buffers.len()` events at a time, and routes the
 /// events to the matching `Consumer::read_*` method. Events dropped by the kernel
-/// because a ring filled up are logged at debug level as soon as `read_events`
+/// because a ring filled up are logged at warn level as soon as `read_events`
 /// reports them.
 ///
 /// # Arguments
@@ -1040,7 +1038,7 @@ pub async fn read_perf_buffer<T: std::borrow::BorrowMut<aya::maps::MapData>>(
             match buf.read_events(&mut buffers) {
                 Ok(events) => {
                     if events.lost > 0 {
-                        tracing::debug!("Lost events: {} ", events.lost);
+                        warn!("Lost events: {} ", events.lost);
                     }
                     if events.read > 0 {
                         tracing::debug!("Readed events: {}", events.read);
