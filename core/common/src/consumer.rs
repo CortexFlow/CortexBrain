@@ -21,8 +21,9 @@ use crate::buffer_type::{
 #[cfg(feature = "network-structs")]
 use crate::constants::DEFAULT_IDENTITY_FLOW_CACHE_CAPACITY;
 use crate::constants::DEFAULT_MAP_READING_TIME;
+use crate::constants::ENABLE_DEV_PERFORMANCE_METRICS;
 #[cfg(feature = "monitoring-structs")]
-use crate::metadata::Metadata;
+use crate::metadata::{Metadata, RequestCacheOutcome};
 #[cfg(feature = "monitoring-structs")]
 use crate::otel_metrics::Metrics;
 use crate::service_cache::ServiceCache;
@@ -132,6 +133,21 @@ impl IdentityFlowTracker {
     /// Total number of flows evicted because the cache was full.
     pub fn evictions(&self) -> u64 {
         self.evictions
+    }
+}
+
+#[cfg(feature = "monitoring-structs")]
+fn record_request_cache_metrics(metrics: &Metrics, metadata: &Metadata) {
+    let enabled = std::env::var(ENABLE_DEV_PERFORMANCE_METRICS)
+        .ok()
+        .as_deref()
+        == Some("true");
+    if enabled {
+        match metadata.request_cache_outcome {
+            Some(RequestCacheOutcome::Hit) => metrics.record_request_cache_hit(),
+            Some(RequestCacheOutcome::Miss) => metrics.record_request_cache_miss(),
+            None => {}
+        }
     }
 }
 
@@ -293,6 +309,7 @@ impl Consumer {
                             Metadata::from_ebpf(Some(pl.pid), Some(pl.cgroup_id), &pl.command);
                         if let Some(cache) = &cache {
                             metadata.enrich(cache).await;
+                            record_request_cache_metrics(&metrics, &metadata);
                         }
 
                         metrics.record_identity_connection(pl.direction, &metadata);
@@ -488,6 +505,7 @@ impl Consumer {
                             &packet_loss.comm,
                         );
                         metadata.enrich(&cache).await;
+                        record_request_cache_metrics(&metrics, &metadata);
                         metrics.record_packet_loss_metrics(&packet_loss, &metadata);
                     }
                     _ => continue,
@@ -561,6 +579,7 @@ impl Consumer {
                             &time_stamp_event.comm,
                         );
                         metadata.enrich(&cache).await;
+                        record_request_cache_metrics(&metrics, &metadata);
                         metrics.record_timestamp_metrics(&time_stamp_event, &metadata);
                     }
                     _ => continue,
@@ -618,6 +637,7 @@ impl Consumer {
                             &cpu_freq_metrics.command,
                         );
                         metadata.enrich(&cache).await;
+                        record_request_cache_metrics(&metrics, &metadata);
                         metrics.record_cpu_bytes_alloc(&cpu_freq_metrics, &metadata);
                     }
                     _ => continue,
@@ -671,6 +691,7 @@ impl Consumer {
                             &mem_alloc.command,
                         );
                         metadata.enrich(&cache).await;
+                        record_request_cache_metrics(&metrics, &metadata);
                         metrics.record_enter_mem_alloc(&mem_alloc, &metadata);
                     }
                     _ => continue,
@@ -726,6 +747,7 @@ impl Consumer {
                             &sched_stat_wait.command,
                         );
                         metadata.enrich(&cache).await;
+                        record_request_cache_metrics(&metrics, &metadata);
                         metrics.record_sched_stat_wait(&sched_stat_wait, &metadata);
                     }
                     _ => continue,
@@ -780,6 +802,7 @@ impl Consumer {
                             &sched_stat_runtime.command,
                         );
                         metadata.enrich(&cache).await;
+                        record_request_cache_metrics(&metrics, &metadata);
                         metrics.record_sched_stat_runtime(&sched_stat_runtime, &metadata);
                     }
                     _ => continue,
@@ -828,7 +851,9 @@ impl Consumer {
 
                 match exporter {
                     "otlp" => {
-                        let metadata = Metadata::from_ebpf(None, None, &[]);
+                        let mut metadata = Metadata::from_ebpf(None, None, &[]);
+                        metadata.enrich(&cache).await;
+                        record_request_cache_metrics(&metrics, &metadata);
                         metrics.record_cpu_idle(&cpu_idle, &metadata);
                     }
                     _ => continue,
@@ -887,16 +912,18 @@ impl Consumer {
                                 &ssl_event.comm,
                             );
                             metadata.enrich(&cache).await;
+                            record_request_cache_metrics(&metrics, &metadata);
                             metrics.record_ssl_read_bytes(&ssl_event, &metadata);
                             let tgid = ssl_event.tgid;
                             let command = String::from_utf8_lossy(&ssl_event.comm);
                             let size = ssl_event.size;
                             let requested = ssl_event.requested;
-
-                            debug!(
-                                "SSL event: - tgid: {},- command : {}, - direction: {}, - size: {} , - requested : {}",
-                                tgid, command, direction, size, requested
-                            );
+                            if size > 0 {
+                                debug!(
+                                    "SSL event: - tgid: {},- command : {}, - direction: {}, - size: {} , - requested : {}",
+                                    tgid, command, direction, size, requested
+                                );
+                            }
                         }
                         _ => continue,
                     },
@@ -908,16 +935,45 @@ impl Consumer {
                                 &ssl_event.comm,
                             );
                             metadata.enrich(&cache).await;
+                            record_request_cache_metrics(&metrics, &metadata);
                             metrics.record_ssl_write_bytes(&ssl_event, &metadata);
                             let tgid = ssl_event.tgid;
                             let command = String::from_utf8_lossy(&ssl_event.comm);
                             let size = ssl_event.size;
                             let requested = ssl_event.requested;
 
-                            debug!(
-                                "SSL event: - tgid: {},- command : {}, - direction: {}, - size: {} , - requested : {}",
-                                tgid, command, direction, size, requested
-                            );
+                            if size > 0 {
+                                let n = (size as usize).min(ssl_event.decrypted_buffer.len());
+
+                                match extract_https_1_payload(&ssl_event.decrypted_buffer[..n]) {
+                                    Some(req) => {
+                                        let version = match req.version {
+                                            0 => "HTTP/1.0",
+                                            1 => "HTTP/1.1",
+                                            _ => "HTTP/?",
+                                        };
+                                        debug!(
+                                            "SSL event - tgid: {}, command: {}, size: {}, requested: {}, method: {}, version: {}, path: {}, host: {}",
+                                            tgid,
+                                            command.trim_end_matches('\0'),
+                                            size,
+                                            requested,
+                                            req.method,
+                                            version,
+                                            req.path,
+                                            req.host.unwrap_or("-"),
+                                        )
+                                    }
+                                    None => debug!(
+                                        "SSL event - tgid: {}, command: {}, direction: {}, size: {}, requested: {}",
+                                        tgid,
+                                        command.trim_end_matches('\0'),
+                                        direction,
+                                        size,
+                                        requested,
+                                    ),
+                                }
+                            }
                         }
                         _ => continue,
                     },
@@ -1157,10 +1213,70 @@ pub async fn read_perf_buffer<T: std::borrow::BorrowMut<aya::maps::MapData>>(
     }
 }
 
+/// Request line and `Host` header parsed from an HTTP/1.x payload.
+#[derive(Debug)]
+pub struct ParsedHttpRequest<'a> {
+    pub method: &'a str,
+    pub path: &'a str,
+    pub version: u8,
+    pub host: Option<&'a str>,
+}
+
+/// Tries to parse the decrypted buffer as an HTTP/1.x request, e.g.:
+///
+/// `GET / HTTP/1.1\r\nHost: www.google.com\r\nUser-Agent: curl/8.20.0\r\nAccept: */*\r\n\r\n`
+///
+/// Returns `None` for non-HTTP payloads (e.g. HTTP/2 binary frames) and never
+/// panics on malformed input.
+#[inline(always)]
+pub fn extract_https_1_payload(payload: &[u8]) -> Option<ParsedHttpRequest<'_>> {
+    let mut headers = [httparse::EMPTY_HEADER; 32];
+    let mut req = httparse::Request::new(&mut headers);
+
+    // Ignore the parse result on purpose: method/path/version are filled as
+    // soon as the request line is parsed, even when the header list overflows
+    // (`TooManyHeaders`) or the payload is truncated.
+    let _ = req.parse(payload);
+
+    let method = req.method?;
+    let path = req.path?;
+    let version = req.version?;
+
+    let host = req
+        .headers
+        .iter()
+        .find(|header| header.name.eq_ignore_ascii_case("host"))
+        .and_then(|header| std::str::from_utf8(header.value).ok());
+
+    Some(ParsedHttpRequest {
+        method,
+        path,
+        version,
+        host,
+    })
+}
 #[cfg(all(test, feature = "network-structs"))]
 mod tests {
     use super::*;
     use bytemuck::Zeroable;
+
+    #[test]
+    fn test_parsing_https_1() {
+        let payload = b"GET / HTTP/1.1\r\nHost: www.google.com\r\nUser-Agent: curl/8.20.0\r\nAccept:*/*\r\n\r\n\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0";
+        let req = extract_https_1_payload(payload).expect("valid HTTP/1.1 request");
+        assert_eq!(req.method, "GET");
+        assert_eq!(req.version, 1);
+        assert_eq!(req.path, "/");
+        assert_eq!(req.host, Some("www.google.com"));
+    }
+
+    #[test]
+    fn test_parsing_non_http_payload_does_not_panic() {
+        // HTTP/2 client connection preface: `HTTP/2.0` is not a valid HTTP/1.x version
+        assert!(extract_https_1_payload(b"PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n").is_none());
+        // Binary frame / zeroed buffer
+        assert!(extract_https_1_payload(&[0u8; 32]).is_none());
+    }
 
     fn event(src_port: u16, direction: u8) -> TcpPacketRegistry {
         let mut event = TcpPacketRegistry::zeroed();

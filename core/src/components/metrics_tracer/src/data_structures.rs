@@ -103,6 +103,7 @@ pub struct SslEvent {
     pub size: i32,      // return value (bytes transferred or <0 on error)
     pub requested: i32, // num argument passed to SSL_read/SSL_write
     pub cgroup_id: u64,
+    pub decrypted_buffer: [u8; 256],
 }
 
 /// Connect-start timestamp by socket pointer.

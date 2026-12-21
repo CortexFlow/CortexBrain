@@ -8,13 +8,21 @@ use std::time::{Duration, Instant};
 use tokio::sync::RwLock;
 use tracing::{debug, info};
 
-use crate::service_cache::ServiceCache;
+use crate::service_cache::{ServiceCache, lock_requests_cache};
+
 /// Detected container runtime.
 #[derive(Debug, Clone, PartialEq)]
 pub enum ContainerRuntime {
     Docker,
     Kubernetes,
     Unknown,
+}
+
+/// Result of a [`RequestsCache`] lookup performed during metadata enrichment.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RequestCacheOutcome {
+    Hit,  // The tgid was present in the request cache.
+    Miss, // The tgid was not present in the request cache.
 }
 
 /// Process / container metadata enriched by service discovery.
@@ -29,6 +37,8 @@ pub struct Metadata {
     pub container_id: Option<String>,
     pub pod_name: Option<String>,
     pub namespace: Option<String>,
+    pub host_os: Option<String>, //Marker for events that are not associated with a container.
+    pub request_cache_outcome: Option<RequestCacheOutcome>, // outcome from the request cache. can ebe Hit or Miss
 }
 
 impl Metadata {
@@ -46,6 +56,8 @@ impl Metadata {
             container_id: None,
             pod_name: None,
             namespace: None,
+            host_os: None,
+            request_cache_outcome: None,
         }
     }
 
@@ -54,11 +66,17 @@ impl Metadata {
     /// 1. If cgroup_id is set and non-zero, resolve it via /sys/fs/cgroup (cgroup v2).
     /// 2. Otherwise (cgroup v1, or eBPF didn't provide cgroup_id), fall back to reading
     ///    /host/proc/<tgid>/cgroup.
+    ///
+    /// NOTE: [`RequestsCache`] is currently consulted only by
+    /// [`Self::try_resolve_docker`]. The cgroup_id/Kubernetes path does not use it
+    /// yet and should be extended to do so.
     pub async fn enrich(&mut self, cache: &Arc<RwLock<ServiceCache>>) {
+        self.request_cache_outcome = None;
         if let Some(cgid) = self.cgroup_id
             && cgid != 0
             && self.try_resolve_from_cgroup_id(cgid, cache).await
         {
+            self.host_os = None;
             return;
         } else {
             debug!("An error occured during cgroup_id resolution.Trying with docker and tgid");
@@ -66,9 +84,21 @@ impl Metadata {
         if let Some(tgid) = self.tgid
             && self.try_resolve_docker(tgid, cache).await
         {
+            self.host_os = None;
             return;
         } else {
             debug!("Cannot resolve tgid with Docker");
+        }
+        self.mark_host_os_if_no_container();
+    }
+
+    /// Tag events that were not resolved to a container with the fixed marker
+    /// value `host_os`.
+    fn mark_host_os_if_no_container(&mut self) {
+        if self.container_id.is_some() || self.container_name.is_some() {
+            self.host_os = None;
+        } else {
+            self.host_os = Some("host_os".to_string());
         }
     }
 
@@ -76,6 +106,10 @@ impl Metadata {
     /// Returns true if resolution succeeded (pod_uid extracted), false to allow caller fallback.
     ///
     /// only for k8s
+    ///
+    /// TODO(request-cache): consult [`RequestsCache`] by tgid also in this path.
+    /// Currently the cache is only used by [`Self::try_resolve_docker`]; extending
+    /// it here would avoid walking /sys/fs/cgroup for repeated tgid values.
     async fn try_resolve_from_cgroup_id(
         &mut self,
         cgroup_id: u64,
@@ -124,47 +158,73 @@ impl Metadata {
         tgid: u32,
         cache: &Arc<RwLock<ServiceCache>>,
     ) -> bool {
-        // Step 1: read the cgroup path from procfs
-        if let Some(cgroup_info) = get_cgroup_info(tgid) {
-            // Extract the actual path from the cgroup file (format: hierarchy:id:path)
-            let cgroup_path = cgroup_info
-                .lines()
-                .filter_map(|line| line.split(':').nth(2))
-                .next()
-                .unwrap_or("");
+        // Step 1: resolve the cgroup path. The request cache is filled by the
+        // event flow itself, so repeated events from the same tgid avoid procfs.
+        //
+        // NOTE: at the moment this is the only RequestsCache lookup site. The
+        // cgroup_id/Kubernetes path does not use the cache yet.
+        let cached_cgroup = {
+            let mut requests_cache = lock_requests_cache();
+            requests_cache.get(tgid).map(str::to_owned)
+        };
+        self.request_cache_outcome = Some(if cached_cgroup.is_some() {
+            RequestCacheOutcome::Hit
+        } else {
+            RequestCacheOutcome::Miss
+        });
 
-            if cgroup_path.is_empty() {
-                info!("cgroup_path is empty");
-                return false;
-            }
+        let cgroup_path = match cached_cgroup {
+            Some(cgroup_path) => cgroup_path,
+            None => {
+                let Some(cgroup_info) = get_cgroup_info(tgid) else {
+                    return false;
+                };
 
-            // Step 2: extract container ID from the path
-            if let Some(id) = extract_container_id_from_path(&cgroup_path.to_string()) {
-                self.container_id = Some(id.clone());
-                debug!(
-                    "Resolving container id {:?} using the docker fs",
-                    self.container_id
-                );
-                self.runtime = ContainerRuntime::Docker;
+                // Extract the actual path from the cgroup file (format: hierarchy:id:path)
+                let cgroup_path = cgroup_info
+                    .lines()
+                    .filter_map(|line| line.split(':').nth(2))
+                    .next()
+                    .unwrap_or("")
+                    .to_string();
 
-                let cache_lock = cache.read().await;
-                match cache_lock.get_from_cache(&id).await {
-                    Some(cached_data) => {
-                        self.container_name = Some(cached_data[0].clone());
-                        self.namespace = Some(cached_data[1].clone());
-                        return true;
-                    }
-                    None => match resolve_docker_name(&id) {
-                        Some(name) => {
-                            self.container_name = Some(name);
-                            self.namespace = None;
-                            return true;
-                        }
-                        None => return false,
-                    },
+                if cgroup_path.is_empty() {
+                    info!("cgroup_path is empty");
+                    return false;
                 }
+
+                let mut requests_cache = lock_requests_cache();
+                requests_cache.insert(tgid, cgroup_path.clone());
+                cgroup_path
             }
         };
+
+        // Step 2: extract container ID from the path
+        if let Some(id) = extract_container_id_from_path(&cgroup_path) {
+            self.container_id = Some(id.clone());
+            debug!(
+                "Resolving container id {:?} using the docker fs",
+                self.container_id
+            );
+            self.runtime = ContainerRuntime::Docker;
+
+            let cache_lock = cache.read().await;
+            match cache_lock.get_from_cache(&id).await {
+                Some(cached_data) => {
+                    self.container_name = Some(cached_data[0].clone());
+                    self.namespace = Some(cached_data[1].clone());
+                    return true;
+                }
+                None => match resolve_docker_name(&id) {
+                    Some(name) => {
+                        self.container_name = Some(name);
+                        self.namespace = None;
+                        return true;
+                    }
+                    None => return false,
+                },
+            }
+        }
         false
     }
 }
@@ -395,6 +455,45 @@ mod tests {
         let path = "/sys/fs/cgroup/system.slice/systemd-journald.service";
         assert_eq!(extract_container_id_from_path(path), None);
     }
+
+    #[test]
+    fn from_ebpf_leaves_host_os_unset() {
+        let metadata = Metadata::from_ebpf(Some(42), Some(123), b"worker\0");
+        assert_eq!(metadata.host_os, None);
+        assert_eq!(metadata.request_cache_outcome, None);
+    }
+
+    #[test]
+    fn enrich_marks_events_without_container_as_host() {
+        let mut metadata = Metadata::from_ebpf(None, None, b"host-process");
+        metadata.mark_host_os_if_no_container();
+        assert_eq!(
+            metadata.host_os.as_deref(),
+            Some("host_os"),
+            "host events must carry the fixed host_os marker"
+        );
+    }
+
+    #[test]
+    fn enrich_does_not_mark_events_with_container_as_host() {
+        for (container_name, container_id) in [
+            (Some("container-a".to_string()), None),
+            (None, Some("container-id".to_string())),
+        ] {
+            let mut metadata = Metadata::from_ebpf(Some(42), Some(123), b"worker\0");
+            metadata.container_name = container_name;
+            metadata.container_id = container_id;
+            metadata.host_os = Some("stale-os".to_string());
+
+            metadata.mark_host_os_if_no_container();
+
+            assert_eq!(
+                metadata.host_os, None,
+                "container events must not be tagged as host"
+            );
+        }
+    }
+
     #[test]
     #[ignore = "needs a running Docker daemon and read access to /var/lib/docker"]
     fn resolve_docker_name_test() {
