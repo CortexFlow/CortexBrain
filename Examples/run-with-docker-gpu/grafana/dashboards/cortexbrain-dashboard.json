@@ -4,22 +4,20 @@
   "metadata": {
     "name": "cortexbrain-main",
     "namespace": "default",
-    "uid": "5463e89e-67c8-4040-90c8-3d6413d321ef",
-    "resourceVersion": "1796046020440006",
-    "generation": 7,
-    "creationTimestamp": "2026-11-30T13:18:14Z",
+    "uid": "bb08e942-ef6b-43d5-aae4-6edf3e78b2d5",
+    "resourceVersion": "1797973899480012",
+    "generation": 1,
+    "creationTimestamp": "2026-12-22T21:11:39Z",
     "labels": {
-      "grafana.app/deprecatedInternalID": "1692731597402112"
+      "grafana.app/deprecatedInternalID": "777205554262016"
     },
     "annotations": {
       "grafana.app/createdBy": "access-policy:service",
       "grafana.app/managedBy": "classic-file-provisioning",
       "grafana.app/managerId": "default",
-      "grafana.app/sourceChecksum": "2e5512a22d87f89f1e4ef4f2741bd194",
+      "grafana.app/sourceChecksum": "ae47498b250c1373962f573be32159f6",
       "grafana.app/sourcePath": "/var/lib/grafana/dashboards/cortexbrain-dashboard.json",
-      "grafana.app/sourceTimestamp": "1796046015000",
-      "grafana.app/updatedBy": "access-policy:service",
-      "grafana.app/updatedTimestamp": "2026-11-30T13:40:20Z",
+      "grafana.app/sourceTimestamp": "1796142778000",
       "grafana.app/folder": ""
     }
   },
@@ -75,6 +73,28 @@
                     },
                     "refId": "A"
                   }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "hidden": false,
+                    "query": {
+                      "datasource": {
+                        "name": "${datasource}"
+                      },
+                      "group": "prometheus",
+                      "kind": "DataQuery",
+                      "spec": {
+                        "editorMode": "builder",
+                        "expr": "sum by(host_os) (rate(cortexbrain_events_total{host_os=\"host_os\"}[1m]))",
+                        "instant": false,
+                        "legendFormat": "__auto",
+                        "range": true
+                      },
+                      "version": "v0"
+                    },
+                    "refId": "B"
+                  }
                 }
               ],
               "queryOptions": {},
@@ -104,8 +124,12 @@
                         "value": 0
                       },
                       {
+                        "color": "#EAB839",
+                        "value": 60000
+                      },
+                      {
                         "color": "red",
-                        "value": 80
+                        "value": 70000
                       }
                     ]
                   },
@@ -127,7 +151,7 @@
                   "values": false
                 },
                 "showPercentChange": false,
-                "textMode": "value",
+                "textMode": "auto",
                 "wideLayout": true
               }
             },
@@ -641,7 +665,7 @@
                       "group": "prometheus",
                       "kind": "DataQuery",
                       "spec": {
-                        "editorMode": "builder",
+                        "editorMode": "code",
                         "expr": "sum by(container_name) (rate(cortexbrain_bytes_alloc_events_total{container_name!=\"\"}[1m]))",
                         "legendFormat": "__auto",
                         "range": true
@@ -649,6 +673,28 @@
                       "version": "v0"
                     },
                     "refId": "A"
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "hidden": false,
+                    "query": {
+                      "datasource": {
+                        "name": "${datasource}"
+                      },
+                      "group": "prometheus",
+                      "kind": "DataQuery",
+                      "spec": {
+                        "editorMode": "builder",
+                        "expr": "sum by(host_os) (rate(cortexbrain_bytes_alloc_events_total{host_os=\"host_os\"}[1m]))",
+                        "instant": false,
+                        "legendFormat": "__auto",
+                        "range": true
+                      },
+                      "version": "v0"
+                    },
+                    "refId": "B"
                   }
                 }
               ],
@@ -762,7 +808,7 @@
                       "group": "prometheus",
                       "kind": "DataQuery",
                       "spec": {
-                        "editorMode": "builder",
+                        "editorMode": "code",
                         "expr": "sum by(container_name) (rate(cortexbrain_sched_stat_runtime{container_name!=\"\"}[1m]))",
                         "legendFormat": "__auto",
                         "range": true
@@ -770,6 +816,28 @@
                       "version": "v0"
                     },
                     "refId": "A"
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "hidden": false,
+                    "query": {
+                      "datasource": {
+                        "name": "PBFA97CFB590B2093"
+                      },
+                      "group": "prometheus",
+                      "kind": "DataQuery",
+                      "spec": {
+                        "editorMode": "builder",
+                        "expr": "sum by(host_os) (rate(cortexbrain_sched_stat_runtime{host_os=\"host_os\"}[1m]))",
+                        "instant": false,
+                        "legendFormat": "__auto",
+                        "range": true
+                      },
+                      "version": "v0"
+                    },
+                    "refId": "B"
                   }
                 }
               ],
@@ -858,7 +926,7 @@
                       "group": "prometheus",
                       "kind": "DataQuery",
                       "spec": {
-                        "editorMode": "builder",
+                        "editorMode": "code",
                         "expr": "sum by(container_name) (rate(cortexbrain_sched_stat_runtime_distribution_bucket{container_name!=\"\"}[1h]))",
                         "legendFormat": "__auto",
                         "range": true
@@ -866,6 +934,28 @@
                       "version": "v0"
                     },
                     "refId": "A"
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "hidden": false,
+                    "query": {
+                      "datasource": {
+                        "name": "PBFA97CFB590B2093"
+                      },
+                      "group": "prometheus",
+                      "kind": "DataQuery",
+                      "spec": {
+                        "editorMode": "builder",
+                        "expr": "sum by(host_os) (rate(cortexbrain_sched_stat_runtime_distribution_bucket{host_os=\"host_os\"}[1h]))",
+                        "instant": false,
+                        "legendFormat": "__auto",
+                        "range": true
+                      },
+                      "version": "v0"
+                    },
+                    "refId": "B"
                   }
                 }
               ],
@@ -955,7 +1045,7 @@
                       "group": "prometheus",
                       "kind": "DataQuery",
                       "spec": {
-                        "editorMode": "builder",
+                        "editorMode": "code",
                         "expr": "sum by(container_name) (rate(cortexbrain_latency_us_bucket{container_name!=\"\"}[1h]))",
                         "legendFormat": "__auto",
                         "range": true
@@ -963,6 +1053,28 @@
                       "version": "v0"
                     },
                     "refId": "A"
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "hidden": false,
+                    "query": {
+                      "datasource": {
+                        "name": "PBFA97CFB590B2093"
+                      },
+                      "group": "prometheus",
+                      "kind": "DataQuery",
+                      "spec": {
+                        "editorMode": "builder",
+                        "expr": "sum by(host_os) (rate(cortexbrain_latency_us_bucket{host_os=\"host_os\"}[1h]))",
+                        "instant": false,
+                        "legendFormat": "__auto",
+                        "range": true
+                      },
+                      "version": "v0"
+                    },
+                    "refId": "B"
                   }
                 }
               ],
@@ -1051,7 +1163,7 @@
                       "group": "prometheus",
                       "kind": "DataQuery",
                       "spec": {
-                        "editorMode": "builder",
+                        "editorMode": "code",
                         "expr": "sum by(container_name) (rate(cortexbrain_socket_events_total{container_name!=\"\"}[1m]))",
                         "legendFormat": "__auto",
                         "range": true
@@ -1059,6 +1171,28 @@
                       "version": "v0"
                     },
                     "refId": "A"
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "hidden": false,
+                    "query": {
+                      "datasource": {
+                        "name": "PBFA97CFB590B2093"
+                      },
+                      "group": "prometheus",
+                      "kind": "DataQuery",
+                      "spec": {
+                        "editorMode": "builder",
+                        "expr": "sum by(host_os) (rate(cortexbrain_socket_events_total{host_os=\"host_os\"}[1m]))",
+                        "instant": false,
+                        "legendFormat": "__auto",
+                        "range": true
+                      },
+                      "version": "v0"
+                    },
+                    "refId": "B"
                   }
                 }
               ],
@@ -1509,7 +1643,7 @@
                       "group": "prometheus",
                       "kind": "DataQuery",
                       "spec": {
-                        "editorMode": "builder",
+                        "editorMode": "code",
                         "expr": "sum by(container_name) (cortexbrain_ssl_write_bytes{container_name!=\"\"})",
                         "legendFormat": "__auto",
                         "range": true
@@ -1751,7 +1885,7 @@
                       "group": "prometheus",
                       "kind": "DataQuery",
                       "spec": {
-                        "editorMode": "code",
+                        "editorMode": "builder",
                         "exemplar": false,
                         "expr": "sum by(command) (rate(cortexbrain_cortexbrain_identity_connections_total[1m]))>0",
                         "format": "time_series",
@@ -1864,6 +1998,28 @@
                       "version": "v0"
                     },
                     "refId": "A"
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "hidden": false,
+                    "query": {
+                      "datasource": {
+                        "name": "PBFA97CFB590B2093"
+                      },
+                      "group": "prometheus",
+                      "kind": "DataQuery",
+                      "spec": {
+                        "editorMode": "builder",
+                        "expr": "sum by(host_os) (rate(cortexbrain_sk_err{host_os=\"host_os\"}[1m]))",
+                        "instant": false,
+                        "legendFormat": "__auto",
+                        "range": true
+                      },
+                      "version": "v0"
+                    },
+                    "refId": "B"
                   }
                 }
               ],
@@ -1985,6 +2141,28 @@
                       "version": "v0"
                     },
                     "refId": "A"
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "hidden": false,
+                    "query": {
+                      "datasource": {
+                        "name": "PBFA97CFB590B2093"
+                      },
+                      "group": "prometheus",
+                      "kind": "DataQuery",
+                      "spec": {
+                        "editorMode": "builder",
+                        "expr": "sum by(host_os) (rate(cortexbrain_sk_drops{host_os=\"host_os\"}[1m]))",
+                        "instant": false,
+                        "legendFormat": "__auto",
+                        "range": true
+                      },
+                      "version": "v0"
+                    },
+                    "refId": "B"
                   }
                 }
               ],
@@ -2696,6 +2874,28 @@
                     },
                     "refId": "A"
                   }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "hidden": false,
+                    "query": {
+                      "datasource": {
+                        "name": "${datasource}"
+                      },
+                      "group": "prometheus",
+                      "kind": "DataQuery",
+                      "spec": {
+                        "editorMode": "builder",
+                        "expr": "sum by(host_os) (rate(cortexbrain_enter_mem_alloc{host_os=\"host_os\"}[1m]))",
+                        "instant": false,
+                        "legendFormat": "__auto",
+                        "range": true
+                      },
+                      "version": "v0"
+                    },
+                    "refId": "B"
+                  }
                 }
               ],
               "queryOptions": {},
@@ -2808,7 +3008,7 @@
                       "group": "prometheus",
                       "kind": "DataQuery",
                       "spec": {
-                        "editorMode": "builder",
+                        "editorMode": "code",
                         "expr": "sum by(container_name) (rate(cortexbrain_mem_alloc_events_total{container_name!=\"\"}[1m]))",
                         "legendFormat": "__auto",
                         "range": true
@@ -2816,6 +3016,28 @@
                       "version": "v0"
                     },
                     "refId": "A"
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "hidden": false,
+                    "query": {
+                      "datasource": {
+                        "name": "${datasource}"
+                      },
+                      "group": "prometheus",
+                      "kind": "DataQuery",
+                      "spec": {
+                        "editorMode": "builder",
+                        "expr": "sum by(host_os) (rate(cortexbrain_mem_alloc_events_total{host_os=\"host_os\"}[1m]))",
+                        "instant": false,
+                        "legendFormat": "__auto",
+                        "range": true
+                      },
+                      "version": "v0"
+                    },
+                    "refId": "B"
                   }
                 }
               ],
