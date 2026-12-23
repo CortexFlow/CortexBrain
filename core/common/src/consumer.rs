@@ -1039,6 +1039,18 @@ pub async fn read_perf_buffer<T: std::borrow::BorrowMut<aya::maps::MapData>>(
                 Ok(events) => {
                     if events.lost > 0 {
                         warn!("Lost events: {} ", events.lost);
+                        match metrics {
+                            Some(ref m) => {
+                                let enabled = std::env::var(ENABLE_DEV_PERFORMANCE_METRICS)
+                                    .ok()
+                                    .as_deref()
+                                    == Some("true");
+                                if enabled {
+                                    m.record_consumer_lost_events(events.lost as u64)
+                                }
+                            }
+                            None => (),
+                        }
                     }
                     if events.read > 0 {
                         tracing::debug!("Readed events: {}", events.read);
