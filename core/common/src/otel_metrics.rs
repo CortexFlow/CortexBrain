@@ -91,6 +91,7 @@ pub struct Metrics {
     // debugging metrics for CF development
     pub request_cache_hit: Counter<u64>,
     pub request_cache_miss: Counter<u64>,
+    pub consumer_lost_events: Counter<u64>,
 }
 
 // TODO: introduce a metric called total_tcp_packets total_udp_packets
@@ -241,6 +242,10 @@ impl Metrics {
             .u64_counter(Semantic::RequestCacheMiss.title())
             .with_description(Semantic::RequestCacheMiss.description())
             .build();
+        let consumer_lost_events = meter
+            .u64_counter(Semantic::ConsumerLostEvents.title())
+            .with_description(Semantic::ConsumerLostEvents.description())
+            .build();
 
         Self {
             events_total,
@@ -267,6 +272,7 @@ impl Metrics {
             https_requested_endpoints,
             request_cache_hit,
             request_cache_miss,
+            consumer_lost_events,
         }
     }
 
@@ -577,5 +583,11 @@ impl Metrics {
     pub fn record_request_cache_miss(&self) {
         let attrs = [KeyValue::new("no attributes", "None")];
         self.request_cache_miss.add(1, &attrs);
+    }
+
+    //debugging internal metric for consumer lost events
+    pub fn record_consumer_lost_events(&self, lost_events: u64) {
+        let attrs = [KeyValue::new("lost events", "lost events")];
+        self.consumer_lost_events.add(lost_events, &attrs);
     }
 }
