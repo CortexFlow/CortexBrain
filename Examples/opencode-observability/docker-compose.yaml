@@ -18,7 +18,7 @@ services:
       - cortexflow
 
   cortexflow-metrics:
-    image: lorenzotettamanti/alpine-cf-metrics:0.1.6-ssl-update-9
+    image: lorenzotettamanti/alpine-cf-metrics:pr261-complete
     container_name: cortexflow-metrics
     stop_signal: SIGINT
     restart: unless-stopped
@@ -33,8 +33,8 @@ services:
       - OTEL_EXPORTER_OTLP_PROTOCOL=grpc
       - LIBSSL_PATH=/host/usr/lib/x86_64-linux-gnu/libssl.so.3
       - DEFAULT_MAP_READING_TIME=100
-      - CF_OTLP_LOG_LEVEL=info
-      - CF_DEBUG_LEVEL=info
+      - CF_OTLP_LOG_LEVEL=warn
+      - CF_DEBUG_LEVEL=warn
     volumes:
       - type: bind
         source: /sys/fs/bpf
@@ -51,7 +51,7 @@ services:
       - cortexflow
 
   cortexflow-identity:
-    image: ghcr.io/cortexflow/alpine-identity:0.1.3
+    image: lorenzotettamanti/cortexflow-identity:pr261-complete
     container_name: cortexflow-identity
     stop_signal: SIGINT
     restart: unless-stopped
@@ -66,8 +66,8 @@ services:
       - OTEL_RESOURCE_ATTRIBUTES=service.namespace=cortexflow,service.version=0.1.5
       - DEFAULT_MAP_READING_TIME=100
       - BLOCKLIST_FILE=/etc/cortexbrain/blocklist
-      - CF_OTLP_LOG_LEVEL=info
-      - CF_DEBUG_LEVEL=info
+      - CF_OTLP_LOG_LEVEL=warn
+      - CF_DEBUG_LEVEL=warn
     volumes:
       - type: bind
         source: /sys/fs/bpf
