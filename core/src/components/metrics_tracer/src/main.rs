@@ -18,9 +18,9 @@ use crate::data_structures::{
     CPU_IDLE, PacketLossMetrics, TASK_COMM_LEN, TIME_STAMP_EVENTS, TIME_STAMP_START,
     TimeStampEvent, TimeStampStartInfo,
 };
-use crate::data_structures::{MEM_ALLOC, SCHED_STAT_RUNTIME, SCHED_STAT_WAIT};
-use crate::data_structures::{MemAlloc, SchedStatRuntime};
-use crate::memory::enter_mmap;
+use crate::data_structures::{SCHED_STAT_RUNTIME, SCHED_STAT_WAIT};
+use crate::data_structures::SchedStatRuntime;
+use crate::memory::trace_memory_allocation;
 use crate::network::{detect_packet_loss, on_connect, on_rcv_state_process};
 use crate::ssl::{try_ssl_event_end, try_ssl_start};
 use aya_ebpf::EbpfContext;
@@ -124,22 +124,6 @@ fn trace_enter_mmap(ctx: TracePointContext) -> u32 {
         Ok(_) => 0,
         Err(e) => e as u32,
     }
-}
-
-fn trace_memory_allocation(ctx: &TracePointContext) -> Result<(), i64> {
-    let (tgid, addr, length, command, cgroup_id) = enter_mmap(ctx)?;
-
-    let memory_alloc_metrics = MemAlloc {
-        tgid,
-        addr,
-        length,
-        command,
-        cgroup_id,
-    };
-
-    unsafe { MEM_ALLOC.output(ctx, &memory_alloc_metrics, 0) };
-
-    Ok(())
 }
 
 #[tracepoint]
