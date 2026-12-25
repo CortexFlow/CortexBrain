@@ -837,7 +837,7 @@
                       "group": "prometheus",
                       "kind": "DataQuery",
                       "spec": {
-                        "editorMode": "code",
+                        "editorMode": "builder",
                         "expr": "sum by(command, container_name) (increase(cortexbrain_sched_stat_runtime_distribution_sum{container_name!=\"\"}[1h]) / 1000000000 / 3600) > 0",
                         "instant": false,
                         "legendFormat": "__auto",
@@ -980,7 +980,8 @@
                     "lineWidth": 1,
                     "pointSize": 5,
                     "scaleDistribution": {
-                      "type": "linear"
+                      "log": 2,
+                      "type": "log"
                     },
                     "showPoints": "auto",
                     "showValues": false,
