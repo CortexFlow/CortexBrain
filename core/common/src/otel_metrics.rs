@@ -31,10 +31,10 @@ pub struct Metrics {
     pub socket_events_total: Counter<u64>,
 
     /// Observed socket drop count (`sk_drops`) from the kernel sock struct.
-    pub sk_drops: Gauge<i64>,
+    pub sk_drops: Counter<u64>,
 
     /// Observed socket error count (`sk_err`) from the kernel sock struct.
-    pub sk_err: Gauge<i64>,
+    pub sk_err: Counter<u64>,
 
     /// Histogram of `delta_us` values supplied by the `time_stamp_events`
     /// perf buffer.
@@ -44,13 +44,13 @@ pub struct Metrics {
     pub cpu_bytes_alloc_events_total: Counter<u64>,
 
     /// Cpu bytes allocation
-    pub cpu_bytes_alloc: Gauge<i64>,
+    pub cpu_bytes_alloc: Counter<u64>,
 
     /// Total number of memory allocation (mmap) events processed.
     pub mem_alloc_events_total: Counter<u64>,
 
     /// Observed bytes requested via mmap syscalls.
-    pub enter_mem_alloc: Gauge<i64>,
+    pub enter_mem_alloc: Counter<u64>,
 
     /// Observed scheduler wait time in nanoseconds (sched_stat_wait).
     pub sched_stat_wait: Gauge<i64>,
@@ -67,8 +67,8 @@ pub struct Metrics {
     /// Current CPU idle C-state per cpu_id, updated only on state change.
     pub cpu_idle_state: Gauge<i64>,
 
-    pub ssl_read_bytes: Gauge<i64>,
-    pub ssl_write_bytes: Gauge<i64>,
+    pub ssl_read_bytes: Counter<u64>,
+    pub ssl_write_bytes: Counter<u64>,
 
     /// Unique connections detected by the identity service, partitioned by direction.
     pub identity_connections_total: Counter<u64>,
@@ -114,14 +114,14 @@ impl Metrics {
 
         // socket drops
         let sk_drops = meter
-            .i64_gauge(Semantic::SocketDrops.title())
+            .u64_counter(Semantic::SocketDrops.title())
             .with_description(Semantic::SocketDrops.description())
             //.with_unit("1")
             .build();
 
         // socket errors
         let sk_err = meter
-            .i64_gauge(Semantic::SocketErrorsCount.title())
+            .u64_counter(Semantic::SocketErrorsCount.title())
             .with_description(Semantic::SocketErrorsCount.description())
             //.with_unit("1")
             .build();
@@ -142,7 +142,7 @@ impl Metrics {
 
         // cpu bytes allocation
         let cpu_bytes_alloc = meter
-            .i64_gauge(Semantic::PerCpuBytesAllocated.title())
+            .u64_counter(Semantic::PerCpuBytesAllocated.title())
             .with_description(Semantic::PerCpuBytesAllocated.description())
             //.with_unit("bytes")
             .build();
@@ -156,7 +156,7 @@ impl Metrics {
 
         // bytes requested via mmap syscalls
         let enter_mem_alloc = meter
-            .i64_gauge(Semantic::RequestedMemoryBytes.title())
+            .u64_counter(Semantic::RequestedMemoryBytes.title())
             .with_description(Semantic::RequestedMemoryBytes.description())
             //.with_unit("bytes")
             .build();
@@ -196,12 +196,12 @@ impl Metrics {
             .build();
 
         let ssl_read_bytes = meter
-            .i64_gauge(Semantic::SslReadBytes.title())
+            .u64_counter(Semantic::SslReadBytes.title())
             .with_description(Semantic::SslReadBytes.description())
             .build();
 
         let ssl_write_bytes = meter
-            .i64_gauge(Semantic::SslWriteBytes.title())
+            .u64_counter(Semantic::SslWriteBytes.title())
             .with_description(Semantic::SslWriteBytes.description())
             .build();
 
@@ -351,8 +351,8 @@ impl Metrics {
 
         self.events_total.add(1, attrs);
         self.socket_events_total.add(1, attrs);
-        self.sk_drops.record(m.sk_drops as i64, attrs);
-        self.sk_err.record(m.sk_err as i64, attrs);
+        self.sk_drops.add(m.sk_drops as u64, attrs);
+        self.sk_err.add(m.sk_err as u64, attrs);
     }
 
     /// Record a single [`TimeStampMetrics`] event.
@@ -380,7 +380,7 @@ impl Metrics {
         );
 
         self.cpu_bytes_alloc_events_total.add(1, attrs);
-        self.cpu_bytes_alloc.record(bytes_allocated as i64, attrs);
+        self.cpu_bytes_alloc.add(bytes_allocated as u64, attrs);
     }
 
     /// Record a single [`MemAlloc`] event (mmap syscall).
@@ -398,7 +398,7 @@ impl Metrics {
 
         self.events_total.add(1, attrs);
         self.mem_alloc_events_total.add(1, attrs);
-        self.enter_mem_alloc.record(m.length as i64, attrs);
+        self.enter_mem_alloc.add(m.length as u64, attrs);
     }
 
     /// Record a single [`SchedStatWait`] event.
@@ -464,7 +464,7 @@ impl Metrics {
             );
 
             self.events_total.add(1, &attrs);
-            self.ssl_read_bytes.record(m.size as i64, &attrs);
+            self.ssl_read_bytes.add(m.size as u64, &attrs);
         }
     }
     pub fn record_ssl_write_bytes(&self, m: &SslEvent, metadata: &Metadata) {
@@ -476,7 +476,7 @@ impl Metrics {
             );
 
             self.events_total.add(1, &attrs);
-            self.ssl_write_bytes.record(m.size as i64, &attrs);
+            self.ssl_write_bytes.add(m.size as u64, &attrs);
 
             let n = (m.size as usize).min(m.decrypted_buffer.len());
             match extract_https_1_payload(&m.decrypted_buffer[..n]) {
