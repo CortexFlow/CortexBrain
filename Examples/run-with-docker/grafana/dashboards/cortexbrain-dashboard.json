@@ -5,8 +5,8 @@
     "name": "cortexbrain-main",
     "namespace": "default",
     "uid": "bf97659e-10ee-4a16-96f4-38458973b6da",
-    "resourceVersion": "1798221117697003",
-    "generation": 3,
+    "resourceVersion": "1798228819662992",
+    "generation": 6,
     "creationTimestamp": "2026-12-25T17:14:56Z",
     "labels": {
       "grafana.app/deprecatedInternalID": "1804796703498240"
@@ -15,11 +15,11 @@
       "grafana.app/createdBy": "access-policy:service",
       "grafana.app/managedBy": "classic-file-provisioning",
       "grafana.app/managerId": "default",
-      "grafana.app/sourceChecksum": "cb3ab4551bd4d7168be372fb582a69f0",
+      "grafana.app/sourceChecksum": "f950f0645830a7cb28ba6cf7b65c679d",
       "grafana.app/sourcePath": "/var/lib/grafana/dashboards/cortexbrain-dashboard.json",
-      "grafana.app/sourceTimestamp": "1798221112000",
+      "grafana.app/sourceTimestamp": "1798228814000",
       "grafana.app/updatedBy": "access-policy:service",
-      "grafana.app/updatedTimestamp": "2026-12-25T17:51:57Z",
+      "grafana.app/updatedTimestamp": "2026-12-25T20:00:19Z",
       "grafana.app/folder": ""
     }
   },
@@ -257,7 +257,8 @@
                     "lineWidth": 2,
                     "pointSize": 1,
                     "scaleDistribution": {
-                      "type": "linear"
+                      "log": 2,
+                      "type": "log"
                     },
                     "showPoints": "always",
                     "showValues": false,
@@ -378,7 +379,8 @@
                     "lineWidth": 1,
                     "pointSize": 5,
                     "scaleDistribution": {
-                      "type": "linear"
+                      "log": 2,
+                      "type": "log"
                     },
                     "showPoints": "auto",
                     "showValues": false,
@@ -499,7 +501,8 @@
                     "lineWidth": 1,
                     "pointSize": 5,
                     "scaleDistribution": {
-                      "type": "linear"
+                      "log": 2,
+                      "type": "log"
                     },
                     "showPoints": "auto",
                     "showValues": false,
@@ -624,7 +627,8 @@
                     "lineWidth": 2,
                     "pointSize": 1,
                     "scaleDistribution": {
-                      "type": "linear"
+                      "log": 2,
+                      "type": "log"
                     },
                     "showPoints": "always",
                     "showValues": false,
@@ -767,7 +771,8 @@
                     "lineWidth": 1,
                     "pointSize": 5,
                     "scaleDistribution": {
-                      "type": "linear"
+                      "log": 2,
+                      "type": "log"
                     },
                     "showPoints": "auto",
                     "showValues": false,
@@ -1248,7 +1253,8 @@
                     "lineWidth": 1,
                     "pointSize": 5,
                     "scaleDistribution": {
-                      "type": "linear"
+                      "log": 2,
+                      "type": "log"
                     },
                     "showPoints": "auto",
                     "showValues": false,
@@ -2962,7 +2968,8 @@
                     "lineWidth": 1,
                     "pointSize": 5,
                     "scaleDistribution": {
-                      "type": "linear"
+                      "log": 2,
+                      "type": "log"
                     },
                     "showPoints": "auto",
                     "showValues": false,
@@ -3109,7 +3116,8 @@
                     "lineWidth": 2,
                     "pointSize": 1,
                     "scaleDistribution": {
-                      "type": "linear"
+                      "log": 2,
+                      "type": "log"
                     },
                     "showPoints": "always",
                     "showValues": false,
@@ -3492,7 +3500,7 @@
                   ]
                 }
               },
-              "title": "Command aggregations"
+              "title": "Command running in containers"
             }
           }
         ]
