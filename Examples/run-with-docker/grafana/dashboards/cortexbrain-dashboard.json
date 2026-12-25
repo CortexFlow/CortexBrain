@@ -4,22 +4,22 @@
   "metadata": {
     "name": "cortexbrain-main",
     "namespace": "default",
-    "uid": "df64e86b-441c-4a15-bb76-3f89b25b5597",
-    "resourceVersion": "1798216511746005",
-    "generation": 7,
-    "creationTimestamp": "2026-12-25T16:13:49Z",
+    "uid": "bf97659e-10ee-4a16-96f4-38458973b6da",
+    "resourceVersion": "1798221117697003",
+    "generation": 3,
+    "creationTimestamp": "2026-12-25T17:14:56Z",
     "labels": {
-      "grafana.app/deprecatedInternalID": "1789417735925760"
+      "grafana.app/deprecatedInternalID": "1804796703498240"
     },
     "annotations": {
       "grafana.app/createdBy": "access-policy:service",
       "grafana.app/managedBy": "classic-file-provisioning",
       "grafana.app/managerId": "default",
-      "grafana.app/sourceChecksum": "d2920478fb4383bd66fed4170acd178c",
+      "grafana.app/sourceChecksum": "cb3ab4551bd4d7168be372fb582a69f0",
       "grafana.app/sourcePath": "/var/lib/grafana/dashboards/cortexbrain-dashboard.json",
-      "grafana.app/sourceTimestamp": "1798216506000",
+      "grafana.app/sourceTimestamp": "1798221112000",
       "grafana.app/updatedBy": "access-policy:service",
-      "grafana.app/updatedTimestamp": "2026-12-25T16:35:11Z",
+      "grafana.app/updatedTimestamp": "2026-12-25T17:51:57Z",
       "grafana.app/folder": ""
     }
   },
@@ -839,7 +839,7 @@
                       "group": "prometheus",
                       "kind": "DataQuery",
                       "spec": {
-                        "editorMode": "code",
+                        "editorMode": "builder",
                         "expr": "sum by(command, container_name) (increase(cortexbrain_sched_stat_runtime_distribution_sum{container_name!=\"\"}[1h]) / 1000000000 / 3600) > 0",
                         "instant": false,
                         "legendFormat": "__auto",
@@ -982,7 +982,8 @@
                     "lineWidth": 1,
                     "pointSize": 5,
                     "scaleDistribution": {
-                      "type": "linear"
+                      "log": 2,
+                      "type": "log"
                     },
                     "showPoints": "auto",
                     "showValues": false,
@@ -2725,6 +2726,153 @@
           }
         }
       },
+      "panel-39": {
+        "kind": "Panel",
+        "spec": {
+          "data": {
+            "kind": "QueryGroup",
+            "spec": {
+              "queries": [
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "hidden": false,
+                    "query": {
+                      "datasource": {
+                        "name": "PBFA97CFB590B2093"
+                      },
+                      "group": "prometheus",
+                      "kind": "DataQuery",
+                      "spec": {
+                        "editorMode": "code",
+                        "expr": "sum by(container_name) (rate(cortexbrain_sched_stat_wait_distribution_count{container_name!=\"\"}[1m])) > 0",
+                        "legendFormat": "__auto",
+                        "range": true
+                      },
+                      "version": "v0"
+                    },
+                    "refId": "A"
+                  }
+                },
+                {
+                  "kind": "PanelQuery",
+                  "spec": {
+                    "hidden": false,
+                    "query": {
+                      "datasource": {
+                        "name": "PBFA97CFB590B2093"
+                      },
+                      "group": "prometheus",
+                      "kind": "DataQuery",
+                      "spec": {
+                        "editorMode": "builder",
+                        "expr": "sum by(host_os) (rate(cortexbrain_sched_stat_wait_distribution_count{host_os=\"host_os\"}[1m])) > 0",
+                        "instant": false,
+                        "legendFormat": "__auto",
+                        "range": true
+                      },
+                      "version": "v0"
+                    },
+                    "refId": "B"
+                  }
+                }
+              ],
+              "queryOptions": {},
+              "transformations": []
+            }
+          },
+          "description": "",
+          "id": 39,
+          "links": [],
+          "title": "Frequency of scheduler wait events updates",
+          "vizConfig": {
+            "group": "timeseries",
+            "kind": "VizConfig",
+            "spec": {
+              "fieldConfig": {
+                "defaults": {
+                  "color": {
+                    "mode": "palette-classic"
+                  },
+                  "custom": {
+                    "axisBorderShow": false,
+                    "axisCenteredZero": false,
+                    "axisColorMode": "text",
+                    "axisLabel": "",
+                    "axisPlacement": "auto",
+                    "barAlignment": 0,
+                    "barWidthFactor": 0.9,
+                    "drawStyle": "line",
+                    "fillOpacity": 0,
+                    "gradientMode": "none",
+                    "hideFrom": {
+                      "legend": false,
+                      "tooltip": false,
+                      "viz": false
+                    },
+                    "insertNulls": false,
+                    "lineInterpolation": "linear",
+                    "lineStyle": {
+                      "fill": "solid"
+                    },
+                    "lineWidth": 1,
+                    "pointSize": 1,
+                    "scaleDistribution": {
+                      "log": 2,
+                      "type": "log"
+                    },
+                    "showPoints": "always",
+                    "showValues": false,
+                    "spanNulls": false,
+                    "stacking": {
+                      "group": "A",
+                      "mode": "none"
+                    },
+                    "thresholdsStyle": {
+                      "mode": "off"
+                    }
+                  },
+                  "thresholds": {
+                    "mode": "absolute",
+                    "steps": [
+                      {
+                        "color": "green",
+                        "value": 0
+                      },
+                      {
+                        "color": "red",
+                        "value": 80
+                      }
+                    ]
+                  },
+                  "unit": "eps"
+                },
+                "overrides": []
+              },
+              "options": {
+                "annotations": {
+                  "clustering": -1,
+                  "multiLane": false
+                },
+                "legend": {
+                  "calcs": [],
+                  "displayMode": "list",
+                  "enableFacetedFilter": false,
+                  "overflow": "ellipsis",
+                  "placement": "bottom",
+                  "showLegend": true
+                },
+                "tooltip": {
+                  "hideZeros": false,
+                  "mode": "single",
+                  "sort": "none"
+                }
+              }
+            },
+            "version": "13.1.0"
+          }
+        }
+      },
       "panel-4": {
         "kind": "Panel",
         "spec": {
@@ -3154,6 +3302,15 @@
                         "element": {
                           "kind": "ElementReference",
                           "name": "panel-38"
+                        }
+                      }
+                    },
+                    {
+                      "kind": "AutoGridLayoutItem",
+                      "spec": {
+                        "element": {
+                          "kind": "ElementReference",
+                          "name": "panel-39"
                         }
                       }
                     }
