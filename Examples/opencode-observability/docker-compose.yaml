@@ -18,7 +18,7 @@ services:
       - cortexflow
 
   cortexflow-metrics:
-    image: lorenzotettamanti/alpine-cf-metrics:pr261-complete
+    image: lorenzotettamanti/alpine-cf-metrics:pr-292
     container_name: cortexflow-metrics
     stop_signal: SIGINT
     restart: unless-stopped
@@ -35,6 +35,7 @@ services:
       - DEFAULT_MAP_READING_TIME=100
       - CF_OTLP_LOG_LEVEL=warn
       - CF_DEBUG_LEVEL=warn
+      - ENABLE_DEV_PERFORMANCE_METRICS=true
     volumes:
       - type: bind
         source: /sys/fs/bpf
@@ -51,7 +52,7 @@ services:
       - cortexflow
 
   cortexflow-identity:
-    image: lorenzotettamanti/cortexflow-identity:pr261-complete
+    image: lorenzotettamanti/cortexflow-identity:pr292
     container_name: cortexflow-identity
     stop_signal: SIGINT
     restart: unless-stopped
