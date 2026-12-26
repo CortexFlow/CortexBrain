@@ -11,7 +11,7 @@ use aya_ebpf::{
 // src_port: source address port
 // dst_ip: destination ip
 // dst_port: destination port
-// pid: kernel process ID
+// pid: kernel process ID, 0 when the kernel does not let a TC program read it (see TC_PID_HELPER in tc.rs)
 //
 
 #[repr(C)]

@@ -11,10 +11,10 @@ mod helpers;
 
 use crate::helpers::{attach_and_register, get_veth_channels};
 use aya::{
-    Ebpf,
+    Ebpf, EbpfLoader,
     maps::{Map, MapData},
     programs::{SchedClassifier, TcAttachType},
-    util::online_cpus,
+    util::{KernelVersion, online_cpus},
 };
 
 use cortexbrain_common::{
@@ -70,7 +70,23 @@ async fn load_bpf_object(env_key: &str) -> Result<Arc<Mutex<Ebpf>>, anyhow::Erro
     let data = fs::read(Path::new(&bpf_path))
         .await
         .context("failed to load file from path")?;
-    Ok(Arc::new(Mutex::new(Ebpf::load(&data)?)))
+    let pid_helper = tc_pid_helper(KernelVersion::current().ok());
+    if pid_helper == 0 {
+        warn!("TC programs cannot read the pid on this kernel: packet events will report pid 0");
+    }
+    Ok(Arc::new(Mutex::new(
+        EbpfLoader::new()
+            .set_global("TC_PID_HELPER", &pid_helper, false)
+            .load(&data)?,
+    )))
+}
+
+// 1 when TC programs can call bpf_get_current_pid_tgid, which Linux allows from version 6.10.
+// On older kernels the classifier is loaded without that call and reports pid 0.
+fn tc_pid_helper(kernel: Option<KernelVersion>) -> u8 {
+    kernel
+        .is_some_and(|version| version >= KernelVersion::new(6, 10, 0))
+        .into()
 }
 
 fn bpf_map_save_path(env_key: &str) -> Result<std::path::PathBuf, anyhow::Error> {
@@ -1125,6 +1141,29 @@ mod tests {
         unsafe { std::env::set_var(key, &file) };
         assert!(load_bpf_object(key).await.is_ok());
         let _ = std::fs::remove_file(file);
+    }
+
+    #[test]
+    fn tc_pid_helper_is_used_only_where_the_kernel_allows_it() {
+        for (major, minor, patch, expected) in [
+            (5, 15, 0, 0),
+            (6, 8, 0, 0),
+            (6, 9, 255, 0),
+            (6, 10, 0, 1),
+            (6, 17, 0, 1),
+            (7, 0, 0, 1),
+        ] {
+            assert_eq!(
+                tc_pid_helper(Some(KernelVersion::new(major, minor, patch))),
+                expected,
+                "{}.{}.{}",
+                major,
+                minor,
+                patch
+            );
+        }
+        // unknown version: the classifier must load anyway
+        assert_eq!(tc_pid_helper(None), 0);
     }
 
     #[test]

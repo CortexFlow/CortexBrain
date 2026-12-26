@@ -12,6 +12,24 @@ use crate::offsets::OFFSETS;
 
 // docs:
 //
+// Linux lets a TC program call bpf_get_current_pid_tgid only from version 6.10. Before that the verifier refuses
+// the whole classifier as soon as it reaches the call. The identity service sets this constant to 1 before loading
+// the object when the kernel is recent enough. When it is 0 the verifier sees that the branch in current_pid() is
+// never taken and does not check the call.
+//
+#[unsafe(no_mangle)]
+static TC_PID_HELPER: u8 = 0;
+
+#[inline(always)]
+fn current_pid() -> u32 {
+    if unsafe { core::ptr::read_volatile(&raw const TC_PID_HELPER) } == 0 {
+        return 0;
+    }
+    bpf_get_current_pid_tgid() as u32
+}
+
+// docs:
+//
 // This is the main traffic control functions. Takes a TcContext ("ctx") and retrieves many useful info about
 // the incoming packet by reading the corresponding bytes in the network stack
 //
@@ -62,7 +80,7 @@ pub fn try_identity_classifier(ctx: TcContext) -> Result<(), i64> {
     ); // 14+IHL-Lenght+0
     let proto = u8::from_be(ctx.load::<u8>(OFFSETS::PROTOCOL_T0TAL_BYTES_OFFSET).map_err(|_| 1)?);
 
-    let pid: u32 = bpf_get_current_pid_tgid() as u32;
+    let pid: u32 = current_pid();
 
     // check if the address is in the blocklist
     // `ctx.load::<u32>` returns the raw packet bytes in host order, so native-endian
