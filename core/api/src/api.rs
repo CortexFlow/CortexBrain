@@ -321,6 +321,8 @@ impl Default for AgentApi {
                         }
                     }
                 }
+                // small delay to avoid cpu congestion
+                tokio::time::sleep(tokio::time::Duration::from_millis(5000)).await;
             }
         });
 
@@ -390,6 +392,8 @@ impl Default for AgentApi {
                         }
                     }
                 }
+                // small delay to avoid cpu congestion
+                tokio::time::sleep(tokio::time::Duration::from_millis(5000)).await;
             }
         });
 
