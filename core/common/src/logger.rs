@@ -94,9 +94,10 @@ pub fn otlp_logger_init(service_name: String) -> SdkLoggerProvider {
     let otlp_protocol = resolved_otlp_protocol();
 
     let exporter = match otlp_protocol.as_str() {
+        // no with_endpoint, for the same reason as in otel_init: the exporter adds /v1/logs
+        // only to an endpoint that it reads by itself
         "http/protobuf" | "http/json" => LogExporter::builder()
             .with_http()
-            .with_endpoint(otlp_endpoint)
             .build()
             .expect("Failed to create OTLP HTTP exporter"),
         _ => LogExporter::builder()
