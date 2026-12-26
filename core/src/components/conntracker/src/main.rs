@@ -23,7 +23,7 @@ mod tcp_analyzer;
 mod veth_tracer;
 
 use aya_ebpf::{
-    bindings::{TC_ACT_OK, TC_ACT_SHOT},
+    bindings::TC_ACT_OK,
     macros::{classifier, kprobe},
     programs::{ProbeContext, TcContext},
 };
@@ -89,8 +89,8 @@ pub fn veth_deletion_trace(ctx: ProbeContext) -> u32 {
 #[classifier]
 pub fn identity_classifier(ctx: TcContext) -> i32 {
     match try_identity_classifier(ctx) {
-        Ok(_) => TC_ACT_OK,
-        Err(_) => TC_ACT_SHOT, // block packets that returns errors
+        Ok(action) => action,
+        Err(_) => TC_ACT_OK, // without a readable IPv4 header there is no address to block
     }
 }
 
