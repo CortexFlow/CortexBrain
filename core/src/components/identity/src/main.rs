@@ -11,10 +11,10 @@ mod helpers;
 
 use crate::helpers::{attach_and_register, get_veth_channels};
 use aya::{
-    Ebpf,
+    Ebpf, EbpfLoader,
     maps::{Map, MapData},
-    programs::{SchedClassifier, TcAttachType},
-    util::online_cpus,
+    programs::{SchedClassifier, TcAttachType, tc},
+    util::{KernelVersion, online_cpus},
 };
 
 use cortexbrain_common::{
@@ -70,7 +70,23 @@ async fn load_bpf_object(env_key: &str) -> Result<Arc<Mutex<Ebpf>>, anyhow::Erro
     let data = fs::read(Path::new(&bpf_path))
         .await
         .context("failed to load file from path")?;
-    Ok(Arc::new(Mutex::new(Ebpf::load(&data)?)))
+    let pid_helper = tc_pid_helper(KernelVersion::current().ok());
+    if pid_helper == 0 {
+        warn!("TC programs cannot read the pid on this kernel: packet events will report pid 0");
+    }
+    Ok(Arc::new(Mutex::new(
+        EbpfLoader::new()
+            .set_global("TC_PID_HELPER", &pid_helper, false)
+            .load(&data)?,
+    )))
+}
+
+// 1 when TC programs can call bpf_get_current_pid_tgid, which Linux allows from version 6.10.
+// On older kernels the classifier is loaded without that call and reports pid 0.
+fn tc_pid_helper(kernel: Option<KernelVersion>) -> u8 {
+    kernel
+        .is_some_and(|version| version >= KernelVersion::new(6, 10, 0))
+        .into()
 }
 
 fn bpf_map_save_path(env_key: &str) -> Result<std::path::PathBuf, anyhow::Error> {
@@ -280,6 +296,26 @@ async fn run(
     }
 }
 
+// Linux attaches TC programs with a link from version 6.6. Before that aya creates a netlink filter, which
+// needs the clsact qdisc on the interface and stays there when the process is killed: without removing the
+// one left by the previous run, every restart would add another copy of the classifier.
+fn prepare_netlink_filter(interface: &str) -> Result<(), anyhow::Error> {
+    use std::io::ErrorKind;
+
+    if let Err(e) = tc::qdisc_add_clsact(interface)
+        && e.kind() != ErrorKind::AlreadyExists
+    {
+        return Err(anyhow!("Cannot add the clsact qdisc. Reason: {}", e));
+    }
+    if let Err(e) =
+        tc::qdisc_detach_program(interface, TcAttachType::Ingress, "identity_classifier")
+        && e.kind() != ErrorKind::NotFound
+    {
+        return Err(anyhow!("Cannot remove the previous filter. Reason: {}", e));
+    }
+    Ok(())
+}
+
 //attach the tc classifier program to a vector of interfaces
 // TODO: consider to create a load schedule classifier in the common functions
 async fn init_tc_classifier(
@@ -298,6 +334,9 @@ async fn init_tc_classifier(
         .ok_or_else(|| anyhow::anyhow!("program 'identity_classifier' not found"))?
         .try_into()
         .context("Failed to init SchedClassifier program")?;
+
+    let uses_netlink =
+        KernelVersion::current().map_or(true, |version| version < KernelVersion::new(6, 6, 0));
 
     init_tc_classifier_with(
         program,
@@ -319,6 +358,9 @@ async fn init_tc_classifier(
                 })
         },
         |program, interface| {
+            if uses_netlink {
+                prepare_netlink_filter(interface)?;
+            }
             program
                 .attach(interface, TcAttachType::Ingress)
                 .map(|_| ())
@@ -1125,6 +1167,29 @@ mod tests {
         unsafe { std::env::set_var(key, &file) };
         assert!(load_bpf_object(key).await.is_ok());
         let _ = std::fs::remove_file(file);
+    }
+
+    #[test]
+    fn tc_pid_helper_is_used_only_where_the_kernel_allows_it() {
+        for (major, minor, patch, expected) in [
+            (5, 15, 0, 0),
+            (6, 8, 0, 0),
+            (6, 9, 255, 0),
+            (6, 10, 0, 1),
+            (6, 17, 0, 1),
+            (7, 0, 0, 1),
+        ] {
+            assert_eq!(
+                tc_pid_helper(Some(KernelVersion::new(major, minor, patch))),
+                expected,
+                "{}.{}.{}",
+                major,
+                minor,
+                patch
+            );
+        }
+        // unknown version: the classifier must load anyway
+        assert_eq!(tc_pid_helper(None), 0);
     }
 
     #[test]

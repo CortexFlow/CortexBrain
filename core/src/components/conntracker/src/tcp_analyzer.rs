@@ -66,6 +66,7 @@ pub fn try_tcp_analyzer(ctx: ProbeContext, direction: u8) -> Result<u32, i64> {
 
         let log = TcpPacketRegistry {
             proto,
+            _pad0: [0; 3],
             src_ip,
             dst_ip,
             src_port,
@@ -73,6 +74,7 @@ pub fn try_tcp_analyzer(ctx: ProbeContext, direction: u8) -> Result<u32, i64> {
             pid,
             command,
             direction,
+            _pad1: [0; 3],
             cgroup_id,
         };
         unsafe {
