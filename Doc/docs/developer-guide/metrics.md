@@ -116,7 +116,7 @@ All OTel instruments share the following attribute set:
 | Instrument name | Type | Description |
 |-----------------|------|-------------|
 | `bytes_alloc_events_total` | `Counter<u64>` | Total `bytes_alloc` events in the CPU |
-| `cpu_bytes_alloc` | `Gauge<i64>` | CPU bytes allocation per event |
+| `cpu_bytes_alloc` | `Counter<u64>` | CPU bytes allocation per event |
 | `cpu_idle_state` | `Gauge<i64>` | Current CPU idle C-state per `cpu_id`, updated on state change |
 
 ### Memory metrics
@@ -124,7 +124,7 @@ All OTel instruments share the following attribute set:
 | Instrument name | Type | Description |
 |-----------------|------|-------------|
 | `mem_alloc_events_total` | `Counter<u64>` | Total memory allocation (`mmap`) events |
-| `enter_mem_alloc` | `Gauge<i64>` | Bytes requested via `mmap` syscalls |
+| `enter_mem_alloc` | `Counter<u64>` | Bytes requested via `mmap` syscalls |
 
 ### Scheduler metrics
 
@@ -139,8 +139,8 @@ All OTel instruments share the following attribute set:
 
 | Instrument name | Type | Description |
 |-----------------|------|-------------|
-| `ssl_read_bytes` | `Gauge<i64>` | Total bytes requested by `SSL_read` |
-| `ssl_write_bytes` | `Gauge<i64>` | Total bytes requested by `SSL_write` |
+| `ssl_read_bytes` | `Counter<u64>` | Total bytes requested by `SSL_read` |
+| `ssl_write_bytes` | `Counter<u64>` | Total bytes requested by `SSL_write` |
 
 ### Metrics source code
 
