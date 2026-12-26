@@ -16,7 +16,7 @@ pub struct PacketLossMetrics {
     pub sk_write_memory_queued: i32, // Offset 376
     pub sk_receive_buffer_size: i32, // Offset 244
     pub sk_ack_backlog: u32,         // Offset 604
-    pub sk_drops: i32,               // Offset 136
+    pub sk_drops: i32,               // Offset 136, only the drops since the previous event of the socket
     pub cgroup_id: u64,
 }
 
@@ -124,6 +124,15 @@ pub static mut TIME_STAMP_EVENTS: PerfEventArray<TimeStampEvent> =
 
 #[map(name = "net_metrics")]
 pub static NET_METRICS: PerfEventArray<PacketLossMetrics> = PerfEventArray::new(0);
+
+/// `sk_drops` of each socket at its previous event, by socket pointer.
+///
+/// The kernel never resets `sk_drops` while the socket is open, so the probe needs the
+/// previous value to report only the new drops. This is an LRU map because nothing removes
+/// the entry of a closed socket.
+#[map(name = "sk_last_drops")]
+pub static mut SK_LAST_DROPS: LruHashMap<*mut core::ffi::c_void, i32> =
+    LruHashMap::<*mut core::ffi::c_void, i32>::with_max_entries(16384, 0);
 
 #[map(name = "cpu_frequency")]
 pub static CPU_FREQUENCY: PerfEventArray<CpuFrequency> = PerfEventArray::new(0);

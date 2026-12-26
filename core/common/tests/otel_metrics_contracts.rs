@@ -116,6 +116,25 @@ fn packet_loss_counts_events_and_exports_process_and_container_attributes() {
 }
 
 #[test]
+fn socket_counters_add_new_drops_and_count_events_with_an_error() {
+    let metadata = Metadata::from_ebpf(Some(42), Some(123), b"worker\0");
+    let snapshot = collect(|metrics| {
+        // (drops since the previous event, error code). The kernel offsets are hardcoded, so on a
+        // kernel with another layout a negative value can arrive: it must not wrap the counter.
+        for (sk_drops, sk_err) in [(3, 0), (0, 104), (7, 110), (-1, 0)] {
+            let mut event = PacketLossMetrics::zeroed();
+            event.sk_drops = sk_drops;
+            event.sk_err = sk_err;
+            metrics.record_packet_loss_metrics(&event, &metadata);
+        }
+    });
+
+    sum(&snapshot, "socket_events_total", 4);
+    sum(&snapshot, "sk_drops", 10);
+    sum(&snapshot, "sk_err", 2);
+}
+
+#[test]
 fn latency_histogram_aggregates_observations_without_optional_attributes() {
     let metadata = Metadata::from_ebpf(None, None, b"host-process\0");
     let snapshot = collect(|metrics| {

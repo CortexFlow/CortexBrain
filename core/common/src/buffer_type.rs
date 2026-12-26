@@ -119,7 +119,7 @@ pub struct PacketLossMetrics {
     pub sk_write_memory_queued: i32, // Offset 376
     pub sk_receive_buffer_size: i32, // Offset 244
     pub sk_ack_backlog: u32,         // Offset 604
-    pub sk_drops: i32,               // Offset 136
+    pub sk_drops: i32,               // Offset 136, only the drops since the previous event of the socket
     pub cgroup_id: u64,
 }
 #[cfg(feature = "monitoring-structs")]

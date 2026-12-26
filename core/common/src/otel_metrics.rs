@@ -30,10 +30,11 @@ pub struct Metrics {
     /// eBPF map.
     pub socket_events_total: Counter<u64>,
 
-    /// Observed socket drop count (`sk_drops`) from the kernel sock struct.
+    /// Packets dropped by the sockets. Each event carries only the drops since the
+    /// previous event of the same socket.
     pub sk_drops: Counter<u64>,
 
-    /// Observed socket error count (`sk_err`) from the kernel sock struct.
+    /// Socket events seen while the socket had a pending error (`sk_err`).
     pub sk_err: Counter<u64>,
 
     /// Histogram of `delta_us` values supplied by the `time_stamp_events`
@@ -340,8 +341,9 @@ impl Metrics {
 
     /// Record a single [`PacketLossMetrics`] event.
     ///
-    /// Increments `events_total` and `socket_events_total`, records `sk_drops`
-    /// and `sk_err` as gauges.
+    /// Increments `events_total` and `socket_events_total`, adds the new drops to
+    /// `sk_drops` and counts the event in `sk_err` when the socket has a pending error.
+    /// `sk_err` holds an error code (e.g. 104 for `ECONNRESET`), so its value is never added.
     pub fn record_packet_loss_metrics(&self, m: &PacketLossMetrics, metadata: &Metadata) {
         let attrs = &self.build_attrs(metadata);
         debug!(
@@ -351,8 +353,8 @@ impl Metrics {
 
         self.events_total.add(1, attrs);
         self.socket_events_total.add(1, attrs);
-        self.sk_drops.add(m.sk_drops as u64, attrs);
-        self.sk_err.add(m.sk_err as u64, attrs);
+        self.sk_drops.add(m.sk_drops.max(0) as u64, attrs);
+        self.sk_err.add(u64::from(m.sk_err != 0), attrs);
     }
 
     /// Record a single [`TimeStampMetrics`] event.
