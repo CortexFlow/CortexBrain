@@ -96,8 +96,8 @@ fn packet_loss_counts_events_and_exports_process_and_container_attributes() {
 
     let attrs = sum(&snapshot, "events_total", 2);
     sum(&snapshot, "socket_events_total", 2);
-    gauge(&snapshot, "sk_drops", 7);
-    gauge(&snapshot, "sk_err", -4);
+    // sk_drops and sk_err are not checked here: they hold the state of a socket, not an
+    // amount per event. See #300.
     assert_eq!(attrs.len(), 6);
     for expected in [
         KeyValue::new("tgid", 42_i64),
@@ -162,16 +162,18 @@ fn host_events_export_host_os_without_container_attributes() {
 }
 
 #[test]
-fn memory_allocation_records_its_dedicated_counter_and_gauge() {
+fn memory_allocation_adds_up_events_and_requested_bytes() {
     let metadata = Metadata::from_ebpf(Some(7), None, b"allocator");
     let snapshot = collect(|metrics| {
         let mut event = MemAlloc::zeroed();
         event.length = 4096;
         metrics.record_enter_mem_alloc(&event, &metadata);
+        event.length = 8192;
+        metrics.record_enter_mem_alloc(&event, &metadata);
     });
 
-    sum(&snapshot, "mem_alloc_events_total", 1);
-    gauge(&snapshot, "enter_mem_alloc", 4096);
+    sum(&snapshot, "mem_alloc_events_total", 2);
+    sum(&snapshot, "enter_mem_alloc", 4096 + 8192);
     // Do not freeze events_total here: its documentation and implementation disagree.
 }
 
@@ -218,11 +220,11 @@ fn cpu_idle_and_ssl_events_keep_their_dedicated_series() {
     });
 
     sum(&snapshot, "bytes_alloc_events_total", 1);
-    gauge(&snapshot, "cpu_bytes_alloc", 256);
+    sum(&snapshot, "cpu_bytes_alloc", 256);
     let idle_attrs = gauge(&snapshot, "cpu_idle_state", 3);
     assert!(idle_attrs.contains(&KeyValue::new("cpu_id", 2_i64)));
-    gauge(&snapshot, "ssl_read_bytes", 64);
-    gauge(&snapshot, "ssl_write_bytes", 128);
+    sum(&snapshot, "ssl_read_bytes", 64);
+    sum(&snapshot, "ssl_write_bytes", 128);
     let AggregatedMetrics::U64(MetricData::Sum(total)) = metric(&snapshot, "events_total").data()
     else {
         panic!("events_total should be a u64 counter");
@@ -306,10 +308,10 @@ fn ssl_and_https_metrics_do_not_export_host_os() {
 
     for (name, attrs) in [
         ("events_total", sum(&snapshot, "events_total", 2)),
-        ("ssl_read_bytes", gauge(&snapshot, "ssl_read_bytes", 64)),
+        ("ssl_read_bytes", sum(&snapshot, "ssl_read_bytes", 64)),
         (
             "ssl_write_bytes",
-            gauge(&snapshot, "ssl_write_bytes", request.len() as i64),
+            sum(&snapshot, "ssl_write_bytes", request.len() as u64),
         ),
         (
             "https_total_requests_total",
