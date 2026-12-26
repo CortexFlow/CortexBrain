@@ -110,10 +110,13 @@ pub fn try_identity_classifier(ctx: TcContext) -> Result<(), i64> {
 
         let log = PacketLog {
             proto,
+            _pad0: [0; 3],
             src_ip,
             src_port,
+            _pad1: [0; 2],
             dst_ip,
             dst_port,
+            _pad2: [0; 2],
             pid,
         };
         unsafe {
