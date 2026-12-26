@@ -101,7 +101,7 @@ pub fn identity_classifier(ctx: TcContext) -> i32 {
 // this kprobe separation is needed because every kprobe program can be attached only one time.
 // if you try to attach the same program the kernel returns this error: "Program is already attached"
 // this is the reason why we have tcp_message_tracer_connect and tcp_message_tracer_rcv that are essentially the same functions
-// but in the kernel space one is attached to the tcp_v4_connect kprobe and one to the tcp_v4_rcv kprobe
+// but in the kernel space one is attached to the tcp_connect kprobe and one to the tcp_v4_rcv kprobe
 // TODO: a good addition to the library will be a function that check if the program is already attached:
 // if the program is attached it creates a safe copy of the program to attach a second kernel symbol (kprobes)
 // if the program is not attached we have the traditional behaviour (load the program + attach the program to the kernel symbol (kprobes))
