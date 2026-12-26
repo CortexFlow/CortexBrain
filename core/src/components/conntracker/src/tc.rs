@@ -19,8 +19,8 @@ use crate::offsets::OFFSETS;
 // The functions returns the following info:
 //      - source ip (src_ip)
 //      - destination ip (dst_ip)
-//      - source port (src_port)
-//      - destination port (dst_port)
+//      - source port (src_port), in network byte order
+//      - destination port (dst_port), in network byte order
 //      - protocol (proto)
 //      - kernel PID (pid)
 //
@@ -50,7 +50,8 @@ pub fn try_identity_classifier(ctx: TcContext) -> Result<i32, i64> {
     let dst_ip = ctx.load::<u32>(OFFSETS::DST_T0TAL_BYTES_OFFSET).map_err(|_| 1)?; // ETH+ DESTINATION_ADDRESS
 
     // Only the first fragment of a datagram has the ports, and the last one can be shorter than the 4 bytes read
-    // here. A packet without ports is reported with port 0
+    // here. A packet without ports is reported with port 0. The byte order is left as it is in the packet because
+    // the userspace converts it
     let fragment_offset = u16::from_be(
         ctx.load::<u16>(OFFSETS::ETH_STACK_BYTES + OFFSETS::IPV4_FRAGMENT_OFFSET).map_err(|_| 1)?
     ) & 0x1fff;
@@ -58,7 +59,7 @@ pub fn try_identity_classifier(ctx: TcContext) -> Result<i32, i64> {
         if fragment_offset != 0 {
             return 0;
         }
-        u16::from_be(ctx.load(OFFSETS::ETH_STACK_BYTES + ip_header_len + port_offset).unwrap_or(0)) // 14+IHL-Lenght+offset
+        ctx.load::<u16>(OFFSETS::ETH_STACK_BYTES + ip_header_len + port_offset).unwrap_or(0) // 14+IHL-Lenght+offset
     };
     let src_port = load_port(OFFSETS::SRC_PORT_OFFSET_FROM_IP_HEADER);
     let dst_port = load_port(OFFSETS::DST_PORT_OFFSET_FROM_IP_HEADER);
