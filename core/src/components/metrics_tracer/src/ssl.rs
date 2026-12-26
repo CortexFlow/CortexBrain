@@ -7,7 +7,7 @@ use aya_ebpf::helpers::{
     bpf_probe_read_user, bpf_probe_read_user_buf, bpf_probe_read_user_str_bytes,
 };
 use aya_ebpf::macros::map;
-use aya_ebpf::maps::HashMap;
+use aya_ebpf::maps::LruHashMap;
 use aya_ebpf::programs::{ProbeContext, RetProbeContext};
 
 // store the context of an SSL_EVENT
@@ -18,9 +18,11 @@ struct SSL_CTX_STRUCT {
     num_ptr: i32,
 }
 
+/// LRU for the same reason as `SSL_CTX_MAP`: a thread killed inside `SSL_read`/`SSL_write` never
+/// removes its entry, and once a plain `HashMap` is full every new call fails to insert.
 #[map(name = "ssl_ctx_data_map")]
-pub static mut SSL_CTX_DATA_MAP: HashMap<u64, SSL_CTX_STRUCT> =
-    HashMap::<u64, SSL_CTX_STRUCT>::with_max_entries(4096, 0);
+pub static mut SSL_CTX_DATA_MAP: LruHashMap<u64, SSL_CTX_STRUCT> =
+    LruHashMap::<u64, SSL_CTX_STRUCT>::with_max_entries(4096, 0);
 
 /// store requested bytes keyed by pid_tgid
 /// This is the main entrypoint when working with SSL
