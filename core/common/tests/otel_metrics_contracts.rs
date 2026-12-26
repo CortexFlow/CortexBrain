@@ -7,6 +7,10 @@ use cortexbrain_common::buffer_type::{
 };
 use cortexbrain_common::constants::{CONNECTION_DIRECTION_EGRESS, CONNECTION_DIRECTION_INGRESS};
 use cortexbrain_common::metadata::Metadata;
+use cortexbrain_common::otel_init::{
+    OTEL_EXPORTER_OTLP_ENDPOINT, OTEL_EXPORTER_OTLP_PROTOCOL, init_opentelemetry,
+    shutdown_opentelemetry,
+};
 use cortexbrain_common::otel_metrics::Metrics;
 use opentelemetry::KeyValue;
 use opentelemetry::metrics::MeterProvider;
@@ -329,4 +333,37 @@ fn ssl_and_https_metrics_do_not_export_host_os() {
             "{name} must not carry host_os: {attrs:?}"
         );
     }
+}
+
+#[test]
+fn otlp_over_http_is_sent_to_the_metrics_path() {
+    use std::io::{BufRead, BufReader, Write};
+
+    let collector = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    // only this test reads these variables
+    unsafe {
+        std::env::set_var(OTEL_EXPORTER_OTLP_PROTOCOL, "http/protobuf");
+        std::env::set_var(
+            OTEL_EXPORTER_OTLP_ENDPOINT,
+            format!("http://{}", collector.local_addr().unwrap()),
+        );
+    }
+    let request_line = std::thread::spawn(move || {
+        let (stream, _) = collector.accept().unwrap();
+        let mut line = String::new();
+        BufReader::new(&stream).read_line(&mut line).unwrap();
+        (&stream)
+            .write_all(b"HTTP/1.1 200 OK\r\ncontent-length: 0\r\nconnection: close\r\n\r\n")
+            .unwrap();
+        line
+    });
+
+    let meter = init_opentelemetry("cortexbrain-common-test").unwrap();
+    meter.u64_counter("requests").build().add(1, &[]);
+    shutdown_opentelemetry();
+
+    assert_eq!(
+        request_line.join().unwrap().trim_end(),
+        "POST /v1/metrics HTTP/1.1"
+    );
 }
