@@ -13,7 +13,7 @@ use crate::helpers::{attach_and_register, get_veth_channels};
 use aya::{
     Ebpf, EbpfLoader,
     maps::{Map, MapData},
-    programs::{SchedClassifier, TcAttachType},
+    programs::{SchedClassifier, TcAttachType, tc},
     util::{KernelVersion, online_cpus},
 };
 
@@ -296,6 +296,26 @@ async fn run(
     }
 }
 
+// Linux attaches TC programs with a link from version 6.6. Before that aya creates a netlink filter, which
+// needs the clsact qdisc on the interface and stays there when the process is killed: without removing the
+// one left by the previous run, every restart would add another copy of the classifier.
+fn prepare_netlink_filter(interface: &str) -> Result<(), anyhow::Error> {
+    use std::io::ErrorKind;
+
+    if let Err(e) = tc::qdisc_add_clsact(interface)
+        && e.kind() != ErrorKind::AlreadyExists
+    {
+        return Err(anyhow!("Cannot add the clsact qdisc. Reason: {}", e));
+    }
+    if let Err(e) =
+        tc::qdisc_detach_program(interface, TcAttachType::Ingress, "identity_classifier")
+        && e.kind() != ErrorKind::NotFound
+    {
+        return Err(anyhow!("Cannot remove the previous filter. Reason: {}", e));
+    }
+    Ok(())
+}
+
 //attach the tc classifier program to a vector of interfaces
 // TODO: consider to create a load schedule classifier in the common functions
 async fn init_tc_classifier(
@@ -314,6 +334,9 @@ async fn init_tc_classifier(
         .ok_or_else(|| anyhow::anyhow!("program 'identity_classifier' not found"))?
         .try_into()
         .context("Failed to init SchedClassifier program")?;
+
+    let uses_netlink =
+        KernelVersion::current().map_or(true, |version| version < KernelVersion::new(6, 6, 0));
 
     init_tc_classifier_with(
         program,
@@ -335,6 +358,9 @@ async fn init_tc_classifier(
                 })
         },
         |program, interface| {
+            if uses_netlink {
+                prepare_netlink_filter(interface)?;
+            }
             program
                 .attach(interface, TcAttachType::Ingress)
                 .map(|_| ())
