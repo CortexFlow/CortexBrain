@@ -58,6 +58,8 @@ impl OFFSETS {
     //TCP UDP STACK
     pub const SRC_PORT_OFFSET_FROM_IP_HEADER: usize = 0; // source port offset
     pub const DST_PORT_OFFSET_FROM_IP_HEADER: usize = 2; // destination port offset
+    pub const TCP_FLAGS_OFFSET: usize = 13; // SYN, ACK and the other flags, from the beginning of the TCP header
+    pub const IPV4_HEADER_LEN: usize = 20; // ipv4 header without options
 
     // TOTAL BYTES SUM
     pub const ETH_STACK_BYTES: usize =
@@ -68,4 +70,10 @@ impl OFFSETS {
         OFFSETS::ETH_STACK_BYTES + OFFSETS::IPV4_PROTOCOL_OFFSET; // total bytes offset
 
     pub const SKB_DATA_POINTER: usize = 208; // sk_buff structure data pointer
+
+    // struct sock_common, the first field of struct sock
+    pub const SOCK_DST_ADDRESS: usize = 0; // skc_daddr
+    pub const SOCK_SRC_ADDRESS: usize = 4; // skc_rcv_saddr
+    pub const SOCK_DST_PORT: usize = 12; // skc_dport
+    pub const SOCK_SRC_PORT: usize = 14; // skc_num, in host byte order
 }

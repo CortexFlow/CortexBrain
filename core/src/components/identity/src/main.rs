@@ -380,7 +380,7 @@ where
 
     info!("initializing tcp tracing functions");
 
-    loader(bpf, "tcp_message_tracer_connect", "tcp_v4_connect")?;
+    loader(bpf, "tcp_message_tracer_connect", "tcp_connect")?;
 
     Ok(())
 }
@@ -1019,7 +1019,7 @@ mod tests {
             *calls.borrow(),
             vec![
                 ("tcp_message_tracer_rcv".into(), "tcp_v4_rcv".into()),
-                ("tcp_message_tracer_connect".into(), "tcp_v4_connect".into()),
+                ("tcp_message_tracer_connect".into(), "tcp_connect".into()),
             ]
         );
     }
