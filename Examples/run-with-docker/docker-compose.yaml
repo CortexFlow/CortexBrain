@@ -1,6 +1,6 @@
 services:
   cortexflow-metrics:
-    image: lorenzotettamanti/alpine-cf-metrics:pr-292
+    image: lorenzotettamanti/alpine-cf-metrics:tid-update3
     container_name: cortexflow-metrics
     stop_signal: SIGINT
     restart: unless-stopped
