@@ -22,7 +22,9 @@ use crate::buffer_type::{
 use crate::constants::DEFAULT_IDENTITY_FLOW_CACHE_CAPACITY;
 use crate::constants::DEFAULT_MAP_READING_TIME;
 #[cfg(feature = "monitoring-structs")]
-use crate::metadata::Metadata;
+use crate::constants::ENABLE_DEV_PERFORMANCE_METRICS;
+#[cfg(feature = "monitoring-structs")]
+use crate::metadata::{Metadata, RequestCacheOutcome};
 #[cfg(feature = "monitoring-structs")]
 use crate::otel_metrics::Metrics;
 use crate::service_cache::ServiceCache;
@@ -37,7 +39,9 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 #[cfg(feature = "buffer-reader")]
 use tokio::sync::RwLock;
-use tracing::{error, info, warn};
+#[cfg(any(feature = "network-structs", feature = "monitoring-structs"))]
+use tracing::info;
+use tracing::{error, warn};
 
 /// Key identifying a single directional flow observed by the identity service.
 #[cfg(feature = "network-structs")]
@@ -128,6 +132,21 @@ impl IdentityFlowTracker {
     /// Total number of flows evicted because the cache was full.
     pub fn evictions(&self) -> u64 {
         self.evictions
+    }
+}
+
+#[cfg(feature = "monitoring-structs")]
+fn record_request_cache_metrics(metrics: &Metrics, metadata: &Metadata) {
+    let enabled = std::env::var(ENABLE_DEV_PERFORMANCE_METRICS)
+        .ok()
+        .as_deref()
+        == Some("true");
+    if enabled {
+        match metadata.request_cache_outcome {
+            Some(RequestCacheOutcome::Hit) => metrics.record_request_cache_hit(),
+            Some(RequestCacheOutcome::Miss) => metrics.record_request_cache_miss(),
+            None => {}
+        }
     }
 }
 
@@ -289,6 +308,7 @@ impl Consumer {
                             Metadata::from_ebpf(Some(pl.pid), Some(pl.cgroup_id), &pl.command);
                         if let Some(cache) = &cache {
                             metadata.enrich(cache).await;
+                            record_request_cache_metrics(&metrics, &metadata);
                         }
 
                         metrics.record_identity_connection(pl.direction, &metadata);
@@ -484,6 +504,7 @@ impl Consumer {
                             &packet_loss.comm,
                         );
                         metadata.enrich(&cache).await;
+                        record_request_cache_metrics(&metrics, &metadata);
                         metrics.record_packet_loss_metrics(&packet_loss, &metadata);
                     }
                     _ => continue,
@@ -557,6 +578,7 @@ impl Consumer {
                             &time_stamp_event.comm,
                         );
                         metadata.enrich(&cache).await;
+                        record_request_cache_metrics(&metrics, &metadata);
                         metrics.record_timestamp_metrics(&time_stamp_event, &metadata);
                     }
                     _ => continue,
@@ -614,6 +636,7 @@ impl Consumer {
                             &cpu_freq_metrics.command,
                         );
                         metadata.enrich(&cache).await;
+                        record_request_cache_metrics(&metrics, &metadata);
                         metrics.record_cpu_bytes_alloc(&cpu_freq_metrics, &metadata);
                     }
                     _ => continue,
@@ -667,6 +690,7 @@ impl Consumer {
                             &mem_alloc.command,
                         );
                         metadata.enrich(&cache).await;
+                        record_request_cache_metrics(&metrics, &metadata);
                         metrics.record_enter_mem_alloc(&mem_alloc, &metadata);
                     }
                     _ => continue,
@@ -722,6 +746,7 @@ impl Consumer {
                             &sched_stat_wait.command,
                         );
                         metadata.enrich(&cache).await;
+                        record_request_cache_metrics(&metrics, &metadata);
                         metrics.record_sched_stat_wait(&sched_stat_wait, &metadata);
                     }
                     _ => continue,
@@ -776,6 +801,7 @@ impl Consumer {
                             &sched_stat_runtime.command,
                         );
                         metadata.enrich(&cache).await;
+                        record_request_cache_metrics(&metrics, &metadata);
                         metrics.record_sched_stat_runtime(&sched_stat_runtime, &metadata);
                     }
                     _ => continue,
@@ -824,7 +850,9 @@ impl Consumer {
 
                 match exporter {
                     "otlp" => {
-                        let metadata = Metadata::from_ebpf(None, None, &[]);
+                        let mut metadata = Metadata::from_ebpf(None, None, &[]);
+                        metadata.enrich(&cache).await;
+                        record_request_cache_metrics(&metrics, &metadata);
                         metrics.record_cpu_idle(&cpu_idle, &metadata);
                     }
                     _ => continue,
@@ -883,16 +911,18 @@ impl Consumer {
                                 &ssl_event.comm,
                             );
                             metadata.enrich(&cache).await;
+                            record_request_cache_metrics(&metrics, &metadata);
                             metrics.record_ssl_read_bytes(&ssl_event, &metadata);
                             let tgid = ssl_event.tgid;
                             let command = String::from_utf8_lossy(&ssl_event.comm);
                             let size = ssl_event.size;
                             let requested = ssl_event.requested;
-
-                            info!(
-                                "SSL event: - tgid: {},- command : {}, - direction: {}, - size: {} , - requested : {}",
-                                tgid, command, direction, size, requested
-                            );
+                            if size > 0 {
+                                info!(
+                                    "SSL event: - tgid: {},- command : {}, - direction: {}, - size: {} , - requested : {}",
+                                    tgid, command, direction, size, requested
+                                );
+                            }
                         }
                         _ => continue,
                     },
@@ -904,16 +934,45 @@ impl Consumer {
                                 &ssl_event.comm,
                             );
                             metadata.enrich(&cache).await;
+                            record_request_cache_metrics(&metrics, &metadata);
                             metrics.record_ssl_write_bytes(&ssl_event, &metadata);
                             let tgid = ssl_event.tgid;
                             let command = String::from_utf8_lossy(&ssl_event.comm);
                             let size = ssl_event.size;
                             let requested = ssl_event.requested;
 
-                            info!(
-                                "SSL event: - tgid: {},- command : {}, - direction: {}, - size: {} , - requested : {}",
-                                tgid, command, direction, size, requested
-                            );
+                            if size > 0 {
+                                let n = (size as usize).min(ssl_event.decrypted_buffer.len());
+
+                                match extract_https_1_payload(&ssl_event.decrypted_buffer[..n]) {
+                                    Some(req) => {
+                                        let version = match req.version {
+                                            0 => "HTTP/1.0",
+                                            1 => "HTTP/1.1",
+                                            _ => "HTTP/?",
+                                        };
+                                        info!(
+                                            "SSL event - tgid: {}, command: {}, size: {}, requested: {}, method: {}, version: {}, path: {}, host: {}",
+                                            tgid,
+                                            command.trim_end_matches('\0'),
+                                            size,
+                                            requested,
+                                            req.method,
+                                            version,
+                                            req.path,
+                                            req.host.unwrap_or("-"),
+                                        )
+                                    }
+                                    None => info!(
+                                        "SSL event - tgid: {}, command: {}, direction: {}, size: {}, requested: {}",
+                                        tgid,
+                                        command.trim_end_matches('\0'),
+                                        direction,
+                                        size,
+                                        requested,
+                                    ),
+                                }
+                            }
                         }
                         _ => continue,
                     },
@@ -924,15 +983,24 @@ impl Consumer {
     }
 }
 
+/// Upper bound on `read_events` calls per CPU ring in a single poll, so one busy CPU
+/// cannot keep the reader away from the others (or from the Tokio scheduler) forever.
+#[cfg(feature = "buffer-reader")]
+const MAX_READS_PER_RING_PER_POLL: usize = 64;
+
 /// Read perf-buffer events in a loop and dispatch to the appropriate [`Consumer`] handler.
 ///
 /// This function runs indefinitely (or until the process receives `SIGINT`).
-/// It polls every CPU buffer every 100 ms, reads available events, and routes
-/// them to the matching `Consumer::read_*` method.
+/// Every `DEFAULT_MAP_READING_TIME` milliseconds (5000 ms when the variable is unset)
+/// it drains every per-CPU ring, `buffers.len()` events at a time, and routes the
+/// events to the matching `Consumer::read_*` method. Events dropped by the kernel
+/// because a ring filled up are logged at warn level as soon as `read_events`
+/// reports them.
 ///
 /// # Arguments
 /// - `array_buffers` — per-CPU `PerfEventArrayBuffer` handles opened by [`fill_buffers`].
 /// - `buffers` — pre-allocated `BytesMut` scratch space sized by [`BufferSize::set_buffer`].
+///   Its length is the read batch: one event is copied into each buffer.
 /// - `consumer` — discriminator that selects which `read_*` method to invoke.
 /// - `metrics` — optional [`Metrics`] handle; required when `consumer` is a monitoring variant.
 #[cfg(feature = "buffer-reader")]
@@ -946,12 +1014,45 @@ pub async fn read_perf_buffer<T: std::borrow::BorrowMut<aya::maps::MapData>>(
     #[cfg(not(feature = "monitoring-structs"))]
     let _ = &cache;
 
+    let interval = std::time::Duration::from_millis(
+        std::env::var(DEFAULT_MAP_READING_TIME)
+            .ok()
+            .and_then(|v| v.parse::<u64>().ok())
+            .filter(|ms| *ms > 0) // 0 would turn the loop into a busy loop
+            .unwrap_or(5000),
+    );
+
     loop {
-        for buf in array_buffers.iter_mut() {
+        // `read_events` stops as soon as `buffers` is full, so each ring is read
+        // repeatedly until it is empty (or MAX_READS_PER_RING_PER_POLL is reached)
+        // before moving on to the next CPU.
+        let mut ring = 0;
+        let mut reads = 0;
+        while ring < array_buffers.len() {
+            let buf = &mut array_buffers[ring];
+            if reads == MAX_READS_PER_RING_PER_POLL || !buf.readable() {
+                ring += 1;
+                reads = 0;
+                continue;
+            }
+            reads += 1;
             match buf.read_events(&mut buffers) {
                 Ok(events) => {
                     if events.lost > 0 {
-                        tracing::debug!("Lost events: {} ", events.lost);
+                        warn!("Lost events: {} ", events.lost);
+                        #[cfg(feature = "monitoring-structs")]
+                        match metrics {
+                            Some(ref m) => {
+                                let enabled = std::env::var(ENABLE_DEV_PERFORMANCE_METRICS)
+                                    .ok()
+                                    .as_deref()
+                                    == Some("true");
+                                if enabled {
+                                    m.record_consumer_lost_events(events.lost as u64)
+                                }
+                            }
+                            None => (),
+                        }
                     }
                     if events.read > 0 {
                         tracing::debug!("Readed events: {}", events.read);
@@ -1114,23 +1215,80 @@ pub async fn read_perf_buffer<T: std::borrow::BorrowMut<aya::maps::MapData>>(
                 }
                 Err(e) => {
                     error!("Cannot read events from buffer. Reason: {} ", e);
+                    // move on to the next ring
+                    reads = MAX_READS_PER_RING_PER_POLL;
                 }
             }
         }
-        tokio::time::sleep(std::time::Duration::from_millis(
-            std::env::var(DEFAULT_MAP_READING_TIME)
-                .ok()
-                .and_then(|v| v.parse::<u64>().ok())
-                .unwrap_or(5000),
-        ))
-        .await;
+
+        tokio::time::sleep(interval).await;
     }
 }
 
+/// Request line and `Host` header parsed from an HTTP/1.x payload.
+#[derive(Debug)]
+pub struct ParsedHttpRequest<'a> {
+    pub method: &'a str,
+    pub path: &'a str,
+    pub version: u8,
+    pub host: Option<&'a str>,
+}
+
+/// Tries to parse the decrypted buffer as an HTTP/1.x request, e.g.:
+///
+/// `GET / HTTP/1.1\r\nHost: www.google.com\r\nUser-Agent: curl/8.20.0\r\nAccept: */*\r\n\r\n`
+///
+/// Returns `None` for non-HTTP payloads (e.g. HTTP/2 binary frames) and never
+/// panics on malformed input.
+#[inline(always)]
+pub fn extract_https_1_payload(payload: &[u8]) -> Option<ParsedHttpRequest<'_>> {
+    let mut headers = [httparse::EMPTY_HEADER; 32];
+    let mut req = httparse::Request::new(&mut headers);
+
+    // Ignore the parse result on purpose: method/path/version are filled as
+    // soon as the request line is parsed, even when the header list overflows
+    // (`TooManyHeaders`) or the payload is truncated.
+    let _ = req.parse(payload);
+
+    let method = req.method?;
+    let path = req.path?;
+    let version = req.version?;
+
+    let host = req
+        .headers
+        .iter()
+        .find(|header| header.name.eq_ignore_ascii_case("host"))
+        .and_then(|header| std::str::from_utf8(header.value).ok());
+
+    Some(ParsedHttpRequest {
+        method,
+        path,
+        version,
+        host,
+    })
+}
 #[cfg(all(test, feature = "network-structs"))]
 mod tests {
     use super::*;
     use bytemuck::Zeroable;
+
+    #[test]
+    fn test_parsing_https_1() {
+        let payload = b"GET / HTTP/1.1\r\nHost: www.google.com\r\nUser-Agent: curl/8.20.0\r\nAccept:*/*\r\n\r\n\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0";
+        let req = extract_https_1_payload(payload).expect("valid HTTP/1.1 request");
+        assert_eq!(req.method, "GET");
+        assert_eq!(req.version, 1);
+        assert_eq!(req.path, "/");
+        assert_eq!(req.host, Some("www.google.com"));
+    }
+
+    #[test]
+    fn test_parsing_non_http_payload_does_not_panic() {
+        // HTTP/2 client connection preface: `HTTP/2.0` is not a valid HTTP/1.x version
+        assert!(extract_https_1_payload(b"PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n").is_none());
+        // Binary frame / zeroed buffer
+        assert!(extract_https_1_payload(&[0u8; 32]).is_none());
+    }
 
     fn event(src_port: u16, direction: u8) -> TcpPacketRegistry {
         let mut event = TcpPacketRegistry::zeroed();

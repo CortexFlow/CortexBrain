@@ -46,7 +46,9 @@ spec:
           - name: OTEL_RESOURCE_ATTRIBUTES
             value: service.namespace=cortexflow,service.version=0.1.5
           - name: CF_DEBUG_LEVEL
-            value: debug
+            value: info
+          - name: CF_OTLP_LOG_LEVEL
+            value: info
           volumeMounts:
             - name: bpf
               mountPath: /sys/fs/bpf

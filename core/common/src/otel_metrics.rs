@@ -15,6 +15,7 @@ use crate::buffer_type::{
     TimeStampMetrics,
 };
 use crate::constants::{CONNECTION_DIRECTION_EGRESS, CONNECTION_DIRECTION_INGRESS};
+use crate::consumer::extract_https_1_payload;
 use crate::metadata::Metadata;
 use crate::semantic::Semantic;
 use opentelemetry::KeyValue;
@@ -30,10 +31,10 @@ pub struct Metrics {
     pub socket_events_total: Counter<u64>,
 
     /// Observed socket drop count (`sk_drops`) from the kernel sock struct.
-    pub sk_drops: Gauge<i64>,
+    pub sk_drops: Counter<u64>,
 
     /// Observed socket error count (`sk_err`) from the kernel sock struct.
-    pub sk_err: Gauge<i64>,
+    pub sk_err: Counter<u64>,
 
     /// Histogram of `delta_us` values supplied by the `time_stamp_events`
     /// perf buffer.
@@ -43,13 +44,13 @@ pub struct Metrics {
     pub cpu_bytes_alloc_events_total: Counter<u64>,
 
     /// Cpu bytes allocation
-    pub cpu_bytes_alloc: Gauge<i64>,
+    pub cpu_bytes_alloc: Counter<u64>,
 
     /// Total number of memory allocation (mmap) events processed.
     pub mem_alloc_events_total: Counter<u64>,
 
     /// Observed bytes requested via mmap syscalls.
-    pub enter_mem_alloc: Gauge<i64>,
+    pub enter_mem_alloc: Counter<u64>,
 
     /// Observed scheduler wait time in nanoseconds (sched_stat_wait).
     pub sched_stat_wait: Gauge<i64>,
@@ -66,14 +67,31 @@ pub struct Metrics {
     /// Current CPU idle C-state per cpu_id, updated only on state change.
     pub cpu_idle_state: Gauge<i64>,
 
-    pub ssl_read_bytes: Gauge<i64>,
-    pub ssl_write_bytes: Gauge<i64>,
+    pub ssl_read_bytes: Counter<u64>,
+    pub ssl_write_bytes: Counter<u64>,
 
     /// Unique connections detected by the identity service, partitioned by direction.
     pub identity_connections_total: Counter<u64>,
 
     /// Packets dropped by the identity blocklist classifier, tagged by blocked IP.
     pub identity_blocklist_hits_total: Counter<u64>,
+
+    /// HTTPS total requests
+    pub https_total_requests: Counter<u64>,
+
+    /// HTTPS1.x total requests
+    pub https_1_total_requests: Counter<u64>,
+
+    /// Unclassified total requests, includes HTTP2 and HTTP3 requests
+    pub https_unclassified_requests: Counter<u64>,
+
+    /// HTTP Traffic Counter
+    pub https_requested_endpoints: Counter<u64>,
+
+    // debugging metrics for CF development
+    pub request_cache_hit: Counter<u64>,
+    pub request_cache_miss: Counter<u64>,
+    pub consumer_lost_events: Counter<u64>,
 }
 
 // TODO: introduce a metric called total_tcp_packets total_udp_packets
@@ -96,14 +114,14 @@ impl Metrics {
 
         // socket drops
         let sk_drops = meter
-            .i64_gauge(Semantic::SocketDrops.title())
+            .u64_counter(Semantic::SocketDrops.title())
             .with_description(Semantic::SocketDrops.description())
             //.with_unit("1")
             .build();
 
         // socket errors
         let sk_err = meter
-            .i64_gauge(Semantic::SocketErrorsCount.title())
+            .u64_counter(Semantic::SocketErrorsCount.title())
             .with_description(Semantic::SocketErrorsCount.description())
             //.with_unit("1")
             .build();
@@ -124,7 +142,7 @@ impl Metrics {
 
         // cpu bytes allocation
         let cpu_bytes_alloc = meter
-            .i64_gauge(Semantic::PerCpuBytesAllocated.title())
+            .u64_counter(Semantic::PerCpuBytesAllocated.title())
             .with_description(Semantic::PerCpuBytesAllocated.description())
             //.with_unit("bytes")
             .build();
@@ -138,7 +156,7 @@ impl Metrics {
 
         // bytes requested via mmap syscalls
         let enter_mem_alloc = meter
-            .i64_gauge(Semantic::RequestedMemoryBytes.title())
+            .u64_counter(Semantic::RequestedMemoryBytes.title())
             .with_description(Semantic::RequestedMemoryBytes.description())
             //.with_unit("bytes")
             .build();
@@ -178,12 +196,12 @@ impl Metrics {
             .build();
 
         let ssl_read_bytes = meter
-            .i64_gauge(Semantic::SslReadBytes.title())
+            .u64_counter(Semantic::SslReadBytes.title())
             .with_description(Semantic::SslReadBytes.description())
             .build();
 
         let ssl_write_bytes = meter
-            .i64_gauge(Semantic::SslWriteBytes.title())
+            .u64_counter(Semantic::SslWriteBytes.title())
             .with_description(Semantic::SslWriteBytes.description())
             .build();
 
@@ -195,6 +213,38 @@ impl Metrics {
         let identity_blocklist_hits_total = meter
             .u64_counter(Semantic::IdentityBlocklistHitsTotal.title())
             .with_description(Semantic::IdentityBlocklistHitsTotal.description())
+            .build();
+
+        let https_total_requests = meter
+            .u64_counter(Semantic::HttpsTotalRequests.title())
+            .with_description(Semantic::HttpsTotalRequests.description())
+            .build();
+        let https_1_total_requests = meter
+            .u64_counter(Semantic::Https1TotalRequests.title())
+            .with_description(Semantic::Https1TotalRequests.description())
+            .build();
+
+        let https_unclassified_requests = meter
+            .u64_counter(Semantic::Https1TotalRequests.title())
+            .with_description(Semantic::Https1TotalRequests.description())
+            .build();
+
+        let https_requested_endpoints = meter
+            .u64_counter(Semantic::HttpsRequestedEndpoints.title())
+            .with_description(Semantic::HttpsRequestedEndpoints.description())
+            .build();
+        let request_cache_hit = meter
+            .u64_counter(Semantic::RequestCacheHit.title())
+            .with_description(Semantic::RequestCacheHit.description())
+            .build();
+
+        let request_cache_miss = meter
+            .u64_counter(Semantic::RequestCacheMiss.title())
+            .with_description(Semantic::RequestCacheMiss.description())
+            .build();
+        let consumer_lost_events = meter
+            .u64_counter(Semantic::ConsumerLostEvents.title())
+            .with_description(Semantic::ConsumerLostEvents.description())
             .build();
 
         Self {
@@ -216,12 +266,36 @@ impl Metrics {
             ssl_write_bytes,
             identity_connections_total,
             identity_blocklist_hits_total,
+            https_1_total_requests,
+            https_total_requests,
+            https_unclassified_requests,
+            https_requested_endpoints,
+            request_cache_hit,
+            request_cache_miss,
+            consumer_lost_events,
         }
     }
 
     /// Build OpenTelemetry attributes from [`Metadata`].
+    ///
+    /// `host_os` is included only for events that were not resolved to a
+    /// container. Callers that must not export host identity (identity and
+    /// SSL/HTTPS metrics) use [`Self::build_attrs_without_host_os`].
     fn build_attrs(&self, metadata: &Metadata) -> Vec<KeyValue> {
-        let mut attrs = Vec::with_capacity(10);
+        self.build_attrs_with_host_os(metadata, true)
+    }
+
+    /// Build OpenTelemetry attributes without the `host_os` attribute.
+    fn build_attrs_without_host_os(&self, metadata: &Metadata) -> Vec<KeyValue> {
+        self.build_attrs_with_host_os(metadata, false)
+    }
+
+    fn build_attrs_with_host_os(
+        &self,
+        metadata: &Metadata,
+        include_host_os: bool,
+    ) -> Vec<KeyValue> {
+        let mut attrs = Vec::with_capacity(11);
 
         // base
         attrs.push(KeyValue::new(
@@ -243,6 +317,15 @@ impl Metrics {
         //if let Some(ref runtime) = metadata.runtime {
         //    attrs.push(KeyValue::new("container.runtime", runtime.clone()));
         //}
+
+        // host metadata: only for events that have no associated container
+        if include_host_os
+            && metadata.container_id.is_none()
+            && metadata.container_name.is_none()
+            && let Some(ref host_os) = metadata.host_os
+        {
+            attrs.push(KeyValue::new("host_os", host_os.clone()));
+        }
 
         // k8s metadata
         if let Some(ref pod) = metadata.pod_name {
@@ -268,8 +351,8 @@ impl Metrics {
 
         self.events_total.add(1, attrs);
         self.socket_events_total.add(1, attrs);
-        self.sk_drops.record(m.sk_drops as i64, attrs);
-        self.sk_err.record(m.sk_err as i64, attrs);
+        self.sk_drops.add(m.sk_drops as u64, attrs);
+        self.sk_err.add(m.sk_err as u64, attrs);
     }
 
     /// Record a single [`TimeStampMetrics`] event.
@@ -297,7 +380,7 @@ impl Metrics {
         );
 
         self.cpu_bytes_alloc_events_total.add(1, attrs);
-        self.cpu_bytes_alloc.record(bytes_allocated as i64, attrs);
+        self.cpu_bytes_alloc.add(bytes_allocated as u64, attrs);
     }
 
     /// Record a single [`MemAlloc`] event (mmap syscall).
@@ -315,7 +398,7 @@ impl Metrics {
 
         self.events_total.add(1, attrs);
         self.mem_alloc_events_total.add(1, attrs);
-        self.enter_mem_alloc.record(m.length as i64, attrs);
+        self.enter_mem_alloc.add(m.length as u64, attrs);
     }
 
     /// Record a single [`SchedStatWait`] event.
@@ -373,24 +456,87 @@ impl Metrics {
     }
 
     pub fn record_ssl_read_bytes(&self, m: &SslEvent, metadata: &Metadata) {
-        let attrs = self.build_attrs(metadata);
-        debug!(
-            "Building attributes for SSL read metrics. Attributes: {:?}",
-            attrs
-        );
+        if m.size > 0 {
+            let attrs = self.build_attrs_without_host_os(metadata);
+            debug!(
+                "Building attributes for SSL read metrics. Attributes: {:?}",
+                attrs
+            );
 
-        self.events_total.add(1, &attrs);
-        self.ssl_read_bytes.record(m.size as i64, &attrs);
+            self.events_total.add(1, &attrs);
+            self.ssl_read_bytes.add(m.size as u64, &attrs);
+        }
     }
     pub fn record_ssl_write_bytes(&self, m: &SslEvent, metadata: &Metadata) {
-        let attrs = self.build_attrs(metadata);
-        debug!(
-            "Building attributes for SSL write metrics. Attributes: {:?}",
-            attrs
-        );
+        if m.size > 0 {
+            let attrs = self.build_attrs_without_host_os(metadata);
+            debug!(
+                "Building attributes for SSL write metrics. Attributes: {:?}",
+                attrs
+            );
 
-        self.events_total.add(1, &attrs);
-        self.ssl_write_bytes.record(m.size as i64, &attrs);
+            self.events_total.add(1, &attrs);
+            self.ssl_write_bytes.add(m.size as u64, &attrs);
+
+            let n = (m.size as usize).min(m.decrypted_buffer.len());
+            match extract_https_1_payload(&m.decrypted_buffer[..n]) {
+                Some(parsed_req) => {
+                    let version = match parsed_req.version {
+                        // HTTPS 1.0
+                        0 => {
+                            self.https_total_requests.add(1, &attrs);
+                            self.https_1_total_requests.add(1, &attrs);
+                            let mut endpoint_attrs = Vec::with_capacity(2);
+                            let host = parsed_req.host.unwrap_or("");
+
+                            endpoint_attrs.push(KeyValue::new(
+                                "method",
+                                parsed_req.method.to_owned().clone(),
+                            ));
+                            endpoint_attrs.push(KeyValue::new(
+                                "endpoint",
+                                host.to_owned() + &parsed_req.path.to_owned().clone(),
+                            ));
+                            self.https_requested_endpoints.add(1, &endpoint_attrs);
+                        }
+                        // HTTPS 1.1
+                        1 => {
+                            self.https_total_requests.add(1, &attrs);
+                            self.https_1_total_requests.add(1, &attrs);
+                            let mut endpoint_attrs = Vec::with_capacity(2);
+                            let host = parsed_req.host.unwrap_or("");
+
+                            endpoint_attrs.push(KeyValue::new(
+                                "method",
+                                parsed_req.method.to_owned().clone(),
+                            ));
+                            endpoint_attrs.push(KeyValue::new(
+                                "endpoint",
+                                host.to_owned() + &parsed_req.path.to_owned().clone(),
+                            ));
+                            self.https_requested_endpoints.add(1, &endpoint_attrs);
+                        }
+                        // Unsupported protocols
+                        _ => {
+                            self.https_total_requests.add(1, &attrs);
+                            self.https_unclassified_requests.add(1, &attrs);
+                            let mut endpoint_attrs = Vec::with_capacity(2);
+                            let host = parsed_req.host.unwrap_or("");
+                            endpoint_attrs.push(KeyValue::new(
+                                "method",
+                                parsed_req.method.to_owned().clone(),
+                            ));
+                            endpoint_attrs.push(KeyValue::new(
+                                "endpoint",
+                                host.to_owned() + &parsed_req.path.to_owned().clone(),
+                            ));
+                            self.https_requested_endpoints.add(1, &endpoint_attrs);
+                        }
+                    };
+                }
+                None => (),
+            }
+        }
     }
 
     /// Record a new unique connection observed by the identity service.
@@ -399,7 +545,7 @@ impl Metrics {
     /// [`crate::constants::CONNECTION_DIRECTION_INGRESS`] and
     /// [`crate::constants::CONNECTION_DIRECTION_EGRESS`].
     pub fn record_identity_connection(&self, direction: u8, metadata: &Metadata) {
-        let mut attrs = self.build_attrs(metadata);
+        let mut attrs = self.build_attrs_without_host_os(metadata);
 
         let direction = match direction {
             CONNECTION_DIRECTION_INGRESS => "ingress",
@@ -425,5 +571,23 @@ impl Metrics {
         );
 
         self.identity_blocklist_hits_total.add(1, &attrs);
+    }
+
+    // debugging internal metric for cache hit
+    pub fn record_request_cache_hit(&self) {
+        let attrs = [KeyValue::new("no attributes", "None")];
+        self.request_cache_hit.add(1, &attrs);
+    }
+
+    //debugging internal metric for cache miss
+    pub fn record_request_cache_miss(&self) {
+        let attrs = [KeyValue::new("no attributes", "None")];
+        self.request_cache_miss.add(1, &attrs);
+    }
+
+    //debugging internal metric for consumer lost events
+    pub fn record_consumer_lost_events(&self, lost_events: u64) {
+        let attrs = [KeyValue::new("lost events", "lost events")];
+        self.consumer_lost_events.add(lost_events, &attrs);
     }
 }
