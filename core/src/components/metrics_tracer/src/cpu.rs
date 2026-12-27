@@ -75,8 +75,6 @@ pub fn per_cpu_bytes_alloc(ctx: &TracePointContext) -> Result<((u32, u32, [u8; 1
 #[unsafe(no_mangle)]
 static SCHED_STAT_WAIT_DATA_LOC: u8 = 0;
 
-const SCHED_STAT_WAIT_COMM_OFFSET: usize = 8;
-
 fn sched_stat_wait_uses_data_loc() -> bool {
     unsafe { core::ptr::read_volatile(&raw const SCHED_STAT_WAIT_DATA_LOC) != 0 }
 }
@@ -102,25 +100,23 @@ fn extract_command_from_data_loc(ctx: &TracePointContext, data_loc: u32) -> Resu
 pub fn sched_stat_wait(ctx: &TracePointContext) -> Result<SchedStatWait, i64> {
     let data_loc_format = sched_stat_wait_uses_data_loc();
     let delay_offset = if data_loc_format { 16 } else { 32 };
+    let data_loc_offset = 8;
+    let tid_offset = if data_loc_format { 12 } else { 24 }; // TID is the thread id in userspace and it's different from TGID or PID
 
-    //let tgid: u32 = unsafe { ctx.read_at(tgid_offset) }?;
-    let pid_tgid: u64 = bpf_get_current_pid_tgid();
-    let tgid: u32 = (pid_tgid >> 32) as u32;
-    let cgroup_id: u64 = unsafe { bpf_get_current_cgroup_id() };
+    let tid: u32 = unsafe { ctx.read_at(tid_offset)? };
+    let data_loc = unsafe { ctx.read_at(data_loc_offset)? };
 
     let delay = unsafe { ctx.read_at(delay_offset) }?;
     let command: [u8; 16] = if data_loc_format {
-        let data_loc: u32 = unsafe { ctx.read_at(SCHED_STAT_WAIT_COMM_OFFSET) }?;
         extract_command_from_data_loc(ctx, data_loc)?
     } else {
-        unsafe { ctx.read_at(SCHED_STAT_WAIT_COMM_OFFSET) }?
+        unsafe { ctx.read_at(data_loc_offset) }?
     };
 
     Ok(SchedStatWait {
-        tgid,
+        tid,
         delay,
         command,
-        cgroup_id,
     })
 }
 

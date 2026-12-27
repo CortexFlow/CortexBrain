@@ -71,10 +71,9 @@ pub struct MemAlloc {
 #[repr(C, packed)]
 #[derive(Copy, Clone)]
 pub struct SchedStatWait {
-    pub(crate) tgid: u32,
+    pub(crate) tid: u32,
     pub(crate) delay: u64,
     pub(crate) command: [u8; 16],
-    pub(crate) cgroup_id: u64,
 }
 
 #[repr(C, packed)]

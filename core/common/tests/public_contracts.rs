@@ -143,7 +143,7 @@ mod monitoring_event_contracts {
         assert_eq!(offset_of!(MemAlloc, command), 20);
 
         assert_eq!(align_of::<SchedStatWait>(), 1);
-        assert_eq!(offset_of!(SchedStatWait, tgid), 0);
+        assert_eq!(offset_of!(SchedStatWait, tid), 0);
         assert_eq!(offset_of!(SchedStatWait, delay), 4);
         assert_eq!(offset_of!(SchedStatWait, command), 12);
 
