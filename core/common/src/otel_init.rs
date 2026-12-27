@@ -81,9 +81,11 @@ pub fn init_opentelemetry(meter_name: &'static str) -> Result<Meter, anyhow::Err
     let protocol = resolved_otlp_protocol();
 
     let exporter = match protocol.as_str() {
+        // with_endpoint would send everything to the endpoint as it is, and the collector answers
+        // 404 there. Without it the exporter reads OTEL_EXPORTER_OTLP_ENDPOINT itself and adds
+        // /v1/metrics.
         "http/protobuf" | "http/json" => MetricExporter::builder()
             .with_http()
-            .with_endpoint(endpoint)
             .with_timeout(Duration::from_secs(10))
             .build()?,
         _ => MetricExporter::builder()

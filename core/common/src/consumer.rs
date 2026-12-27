@@ -21,6 +21,7 @@ use crate::buffer_type::{
 #[cfg(feature = "network-structs")]
 use crate::constants::DEFAULT_IDENTITY_FLOW_CACHE_CAPACITY;
 use crate::constants::DEFAULT_MAP_READING_TIME;
+#[cfg(feature = "monitoring-structs")]
 use crate::constants::ENABLE_DEV_PERFORMANCE_METRICS;
 #[cfg(feature = "monitoring-structs")]
 use crate::metadata::{Metadata, RequestCacheOutcome};
@@ -1039,6 +1040,7 @@ pub async fn read_perf_buffer<T: std::borrow::BorrowMut<aya::maps::MapData>>(
                 Ok(events) => {
                     if events.lost > 0 {
                         warn!("Lost events: {} ", events.lost);
+                        #[cfg(feature = "monitoring-structs")]
                         match metrics {
                             Some(ref m) => {
                                 let enabled = std::env::var(ENABLE_DEV_PERFORMANCE_METRICS)
