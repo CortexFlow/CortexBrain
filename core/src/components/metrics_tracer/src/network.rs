@@ -5,7 +5,7 @@ use crate::data_structures::{
 };
 use aya_ebpf::EbpfContext;
 use aya_ebpf::helpers::bpf_get_current_pid_tgid;
-use aya_ebpf::helpers::generated::{bpf_get_current_cgroup_id, bpf_ktime_get_ns, bpf_perf_event_output};
+use aya_ebpf::helpers::generated::{bpf_get_current_cgroup_id, bpf_ktime_get_ns};
 use aya_ebpf::helpers::{
     bpf_get_current_comm, bpf_probe_read_kernel, bpf_probe_read_kernel_str_bytes,
 };
@@ -207,13 +207,8 @@ pub fn on_rcv_state_process(ctx: ProbeContext) -> Result<(), i64> {
 
     // emit + cleanup
     unsafe {
-        bpf_perf_event_output(
-            ctx.as_ptr(),
-            &raw const TIME_STAMP_EVENTS as *const _ as *mut _,
-            0, // BPF_F_CURRENT_CPU
-            &ev as *const _ as *mut _,
-            (mem::size_of::<TimeStampEvent>() as u32).into(),
-        );
+        let events_ptr = &raw const TIME_STAMP_EVENTS;
+        (*events_ptr).output(&ctx, &ev, 0);
         let map_ptr = &raw mut TIME_STAMP_START;
         let _ = (*map_ptr).remove(&((sk as usize) as *mut core::ffi::c_void));
     }
