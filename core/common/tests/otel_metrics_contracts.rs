@@ -133,7 +133,7 @@ fn latency_histogram_aggregates_observations_without_optional_attributes() {
     let attrs = sum(&snapshot, "events_total", 2);
     histogram(&snapshot, "latency_us", 2, 18);
     assert_eq!(attrs.len(), 2);
-    assert!(attrs.contains(&KeyValue::new("tgid", -1_i64)));
+    assert!(attrs.contains(&KeyValue::new("tid", -1_i64))); // if tgid is None and tid is None we emit tid: -1
     assert!(attrs.contains(&KeyValue::new("command", "host-process")));
 }
 
