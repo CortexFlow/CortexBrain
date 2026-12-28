@@ -8,9 +8,7 @@ pub enum Semantic {
     Latency,
     PerCpuTotalEvents,
     PerCpuBytesAllocated,
-    SchedulerRuntime,
     SchedulerRuntimeDistribution,
-    SchedulerWaitTime,
     SchedulerWaitTimeDistribution,
     TotalMemoryAllocationEvents,
     RequestedMemoryBytes,
@@ -38,9 +36,7 @@ impl Semantic {
             Semantic::Latency => "latency_us",
             Semantic::PerCpuTotalEvents => "bytes_alloc_events_total",
             Semantic::PerCpuBytesAllocated => "cpu_bytes_alloc",
-            Semantic::SchedulerRuntime => "sched_stat_runtime",
             Semantic::SchedulerRuntimeDistribution => "sched_stat_runtime_distribution",
-            Semantic::SchedulerWaitTime => "sched_stat_wait",
             Semantic::SchedulerWaitTimeDistribution => "sched_stat_wait_distribution",
             Semantic::TotalMemoryAllocationEvents => "mem_alloc_events_total",
             Semantic::RequestedMemoryBytes => "enter_mem_alloc",
@@ -69,14 +65,8 @@ impl Semantic {
             Semantic::Latency => "Distribution of latency values from timestamp events",
             Semantic::PerCpuTotalEvents => "Total bytes_alloc events occurring in the CPU",
             Semantic::PerCpuBytesAllocated => "CPU bytes allocation per event",
-            Semantic::SchedulerRuntime => {
-                "Scheduler runtime in nanoseconds from sched_stat_runtime"
-            }
             Semantic::SchedulerRuntimeDistribution => {
                 "Distribution of scheduler runtimes in nanoseconds from sched_stat_runtime"
-            }
-            Semantic::SchedulerWaitTime => {
-                "Scheduler wait time in nanoseconds from sched_stat_wait"
             }
             Semantic::SchedulerWaitTimeDistribution => {
                 "Distribution of scheduler wait times in nanoseconds from sched_stat_wait"

@@ -52,14 +52,8 @@ pub struct Metrics {
     /// Observed bytes requested via mmap syscalls.
     pub enter_mem_alloc: Counter<u64>,
 
-    /// Observed scheduler wait time in nanoseconds (sched_stat_wait).
-    pub sched_stat_wait: Gauge<i64>,
-
     /// Distribution of scheduler wait times in nanoseconds (sched_stat_wait).
     pub sched_stat_wait_distribution: Histogram<u64>,
-
-    /// Observed scheduler runtime in nanoseconds (sched_stat_runtime).
-    pub sched_stat_runtime: Gauge<i64>,
 
     /// Distribution of scheduler runtimes in nanoseconds (sched_stat_runtime).
     pub sched_stat_runtime_distribution: Histogram<u64>,
@@ -161,24 +155,10 @@ impl Metrics {
             //.with_unit("bytes")
             .build();
 
-        // scheduler wait time in nanoseconds
-        let sched_stat_wait = meter
-            .i64_gauge(Semantic::SchedulerWaitTime.title())
-            .with_description(Semantic::SchedulerWaitTime.description())
-            //.with_unit("ns")
-            .build();
-
         // distribution of scheduler wait times
         let sched_stat_wait_distribution = meter
             .u64_histogram(Semantic::SchedulerWaitTimeDistribution.title())
             .with_description(Semantic::SchedulerWaitTimeDistribution.description())
-            //.with_unit("ns")
-            .build();
-
-        // scheduler runtime in nanoseconds
-        let sched_stat_runtime = meter
-            .i64_gauge(Semantic::SchedulerRuntime.title())
-            .with_description(Semantic::SchedulerRuntime.description())
             //.with_unit("ns")
             .build();
 
@@ -257,9 +237,7 @@ impl Metrics {
             cpu_bytes_alloc_events_total,
             mem_alloc_events_total,
             enter_mem_alloc,
-            sched_stat_wait,
             sched_stat_wait_distribution,
-            sched_stat_runtime,
             sched_stat_runtime_distribution,
             cpu_idle_state,
             ssl_read_bytes,
@@ -414,7 +392,6 @@ impl Metrics {
         );
 
         self.events_total.add(1, attrs);
-        self.sched_stat_wait.record(m.delay as i64, attrs);
         self.sched_stat_wait_distribution.record(m.delay, attrs);
     }
 
@@ -432,7 +409,6 @@ impl Metrics {
         );
 
         self.events_total.add(1, attrs);
-        self.sched_stat_runtime.record(m.runtime as i64, attrs);
         self.sched_stat_runtime_distribution
             .record(m.runtime, attrs);
     }
