@@ -64,8 +64,8 @@ impl Semantic {
                 "Total number of eBPF events processed across all perf buffers"
             }
             Semantic::SocketTotalEvents => "Total number of socket state events processed",
-            Semantic::SocketDrops => "Socket drop count per event",
-            Semantic::SocketErrorsCount => "Socket error count per event",
+            Semantic::SocketDrops => "Packets dropped by the sockets",
+            Semantic::SocketErrorsCount => "Socket events with a pending socket error",
             Semantic::Latency => "Distribution of latency values from timestamp events",
             Semantic::PerCpuTotalEvents => "Total bytes_alloc events occurring in the CPU",
             Semantic::PerCpuBytesAllocated => "CPU bytes allocation per event",

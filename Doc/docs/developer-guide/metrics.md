@@ -62,7 +62,7 @@ Dropped packet metrics come from the `metrics_tracer` kprobe that reads `struct 
 | `tgid` | `uint32` | - | Thread group ID |
 | `process_name` | `string` | - | Process name (`comm`) |
 | `timestamp_us` | `uint64` | - | Event timestamp (µs) |
-| `sk_drops` | `int32` | 136 | Socket drops |
+| `sk_drops` | `int32` | 136 | Socket drops since the previous event of the same socket |
 | `sk_err` | `int32` | 284 | Socket errors |
 | `sk_err_soft` | `int32` | 600 | Soft errors |
 | `sk_backlog_len` | `int32` | 196 | Backlog length (congestion indicator) |
@@ -107,8 +107,8 @@ All OTel instruments share the following attribute set:
 |-----------------|------|-------------|
 | `events_total` | `Counter<u64>` | Total eBPF events processed across all perf buffers |
 | `socket_events_total` | `Counter<u64>` | Total socket state events processed |
-| `sk_drops` | `Gauge<i64>` | Socket drop count per event |
-| `sk_err` | `Gauge<i64>` | Socket error count per event |
+| `sk_drops` | `Counter<u64>` | Packets dropped by the sockets |
+| `sk_err` | `Counter<u64>` | Socket events with a pending socket error |
 | `latency_us` | `Histogram<u64>` | Distribution of latency values from timestamp events |
 
 ### CPU metrics

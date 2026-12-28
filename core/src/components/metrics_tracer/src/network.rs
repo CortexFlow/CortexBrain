@@ -1,5 +1,5 @@
 use crate::bindings::{self, net_device};
-use crate::data_structures::{NET_METRICS, PacketLossMetrics};
+use crate::data_structures::{NET_METRICS, PacketLossMetrics, SK_LAST_DROPS};
 use crate::data_structures::{
     TASK_COMM_LEN, TIME_STAMP_EVENTS, TIME_STAMP_START, TimeStampEvent, TimeStampStartInfo,
 };
@@ -76,11 +76,30 @@ pub fn detect_packet_loss(ctx: &ProbeContext) -> Result<PacketLossMetrics, i64> 
         sk_write_memory_queued: sk_write_memory_queued,
         sk_receive_buffer_size: sk_receive_buffer_size,
         sk_ack_backlog: sk_ack_backlog,
-        sk_drops: sk_drops,
+        sk_drops: new_drops(sk_pointer, sk_drops),
         cgroup_id,
     };
 
     Ok(packet_loss_metrics)
+}
+
+/// Drops added to the socket since its previous event.
+///
+/// `sk_drops` counts from the creation of the socket: reported as it is, the same drops would be
+/// added again on every event. A count lower than the previous one means that the address now
+/// belongs to a new socket, so all its drops are new.
+fn new_drops(sk_pointer: *const u8, sk_drops: i32) -> i32 {
+    let key = sk_pointer as *mut core::ffi::c_void;
+    let map_ptr = &raw mut SK_LAST_DROPS;
+    let last = unsafe { (*map_ptr).get(&key) }.copied().unwrap_or(0);
+    if sk_drops == last {
+        return 0;
+    }
+    if unsafe { (*map_ptr).insert(&key, &sk_drops, 0) }.is_err() {
+        // the new count was not saved: report these drops with the next event instead of twice
+        return 0;
+    }
+    if sk_drops < last { sk_drops } else { sk_drops - last }
 }
 
 pub fn on_connect(ctx: ProbeContext) -> Result<(), i64> {
