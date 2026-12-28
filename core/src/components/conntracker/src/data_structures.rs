@@ -11,19 +11,26 @@ use aya_ebpf::{
 // src_port: source address port
 // dst_ip: destination ip
 // dst_port: destination port
-// pid: kernel process ID
+// pid: kernel process ID, 0 when the kernel does not let a TC program read it (see TC_PID_HELPER in tc.rs)
+//
+// The _pad fields are the bytes the compiler would leave between the others. They are written explicitly
+// because older kernels refuse to send a stack buffer with uninitialised bytes to userspace.
 //
 
 #[repr(C)]
 #[derive(Clone, Copy)]
 pub struct PacketLog {
     pub proto: u8,
+    pub _pad0: [u8; 3],
     pub src_ip: u32,
     pub src_port: u16,
+    pub _pad1: [u8; 2],
     pub dst_ip: u32,
     pub dst_port: u16,
+    pub _pad2: [u8; 2],
     pub pid: u32,
 }
+const _: () = assert!(core::mem::size_of::<PacketLog>() == 24);
 
 // This structure is only for active connections (TODO: investigate if this is really useful)
 #[repr(C)]
@@ -73,10 +80,12 @@ pub const DIRECTION_INGRESS: u8 = 0;
 pub const DIRECTION_EGRESS: u8 = 1;
 
 // TODO: write documentation about this structure
+// The _pad fields are explicit for the same reason as in PacketLog
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct TcpPacketRegistry {
     pub proto: u8,
+    pub _pad0: [u8; 3],
     pub src_ip: u32,
     pub dst_ip: u32,
     pub src_port: u16,
@@ -84,8 +93,10 @@ pub struct TcpPacketRegistry {
     pub pid: u32,
     pub command: [u8; 16],
     pub direction: u8,
+    pub _pad1: [u8; 3],
     pub cgroup_id: u64,
 }
+const _: () = assert!(core::mem::size_of::<TcpPacketRegistry>() == 48);
 
 // docs:
 //
