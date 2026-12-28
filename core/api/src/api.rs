@@ -126,11 +126,13 @@ impl Default for AgentApi {
             info!("Starting event listener");
             //send the data through a mpsc channel
             loop {
+                let mut found_events = false;
                 for buf in net_events_vec_buffer.iter_mut() {
                     match buf.read_events(&mut net_events_buffers) {
                         Ok(events) => {
                             //read the events, this function is similar to the one used in identity/helpers.rs/display_events
                             if events.read > 0 {
+                                found_events = true;
                                 for i in 0..events.read {
                                     let data = &net_events_buffers[i];
                                     if data.len() >= std::mem::size_of::<PacketLog>() {
@@ -187,8 +189,10 @@ impl Default for AgentApi {
                         }
                     }
                 }
-                // small delay to avoid cpu congestion
-                tokio::time::sleep(tokio::time::Duration::from_millis(5000)).await;
+                // small delay to avoid cpu congestion, only when there is nothing left to read
+                if !found_events {
+                    tokio::time::sleep(tokio::time::Duration::from_millis(5000)).await;
+                }
             }
         });
 
@@ -197,11 +201,13 @@ impl Default for AgentApi {
 
             //send the data through a mpsc channel
             loop {
+                let mut found_events = false;
                 for buf in net_metrics_vec_buffer.iter_mut() {
                     match buf.read_events(&mut net_metrics_buffers) {
                         Ok(events) => {
                             //read the events, this function is similar to the one used in identity/helpers.rs/display_events
                             if events.read > 0 {
+                                found_events = true;
                                 for i in 0..events.read {
                                     let data = &net_metrics_buffers[i];
                                     if data.len() >= std::mem::size_of::<PacketLossMetrics>() {
@@ -254,8 +260,10 @@ impl Default for AgentApi {
                         }
                     }
                 }
-                // small delay to avoid cpu congestion
-                tokio::time::sleep(tokio::time::Duration::from_millis(5000)).await;
+                // small delay to avoid cpu congestion, only when there is nothing left to read
+                if !found_events {
+                    tokio::time::sleep(tokio::time::Duration::from_millis(5000)).await;
+                }
             }
         });
 
@@ -264,11 +272,13 @@ impl Default for AgentApi {
 
             //send the data through a mpsc channel
             loop {
+                let mut found_events = false;
                 for buf in ts_events_vec_buffer.iter_mut() {
                     match buf.read_events(&mut ts_metrics_buffers) {
                         Ok(events) => {
                             //read the events, this function is similar to the one used in identity/helpers.rs/display_events
                             if events.read > 0 {
+                                found_events = true;
                                 for i in 0..events.read {
                                     let data = &ts_metrics_buffers[i];
                                     if data.len() >= std::mem::size_of::<TimeStampMetrics>() {
@@ -321,6 +331,10 @@ impl Default for AgentApi {
                         }
                     }
                 }
+                // small delay to avoid cpu congestion, only when there is nothing left to read
+                if !found_events {
+                    tokio::time::sleep(tokio::time::Duration::from_millis(5000)).await;
+                }
             }
         });
 
@@ -329,11 +343,13 @@ impl Default for AgentApi {
 
             //send the data through a mpsc channel
             loop {
+                let mut found_events = false;
                 for buf in veth_events_vec_buffer.iter_mut() {
                     match buf.read_events(&mut veth_metrics_buffers) {
                         Ok(events) => {
                             //read the events, this function is similar to the one used in identity/helpers.rs/display_events
                             if events.read > 0 {
+                                found_events = true;
                                 for i in 0..events.read {
                                     info!("Found veth events {}", events.read);
                                     let data = &veth_metrics_buffers[i];
@@ -389,6 +405,10 @@ impl Default for AgentApi {
                             tokio::time::sleep(tokio::time::Duration::from_millis(5000)).await;
                         }
                     }
+                }
+                // small delay to avoid cpu congestion, only when there is nothing left to read
+                if !found_events {
+                    tokio::time::sleep(tokio::time::Duration::from_millis(5000)).await;
                 }
             }
         });
