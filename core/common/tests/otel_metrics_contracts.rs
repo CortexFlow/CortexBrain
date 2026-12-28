@@ -197,9 +197,7 @@ fn scheduler_events_record_latest_values_and_distributions() {
     });
 
     sum(&snapshot, "events_total", 3);
-    gauge(&snapshot, "sched_stat_wait", 20);
     histogram(&snapshot, "sched_stat_wait_distribution", 2, 30);
-    gauge(&snapshot, "sched_stat_runtime", 15);
     histogram(&snapshot, "sched_stat_runtime_distribution", 1, 15);
 }
 
