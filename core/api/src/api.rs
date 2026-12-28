@@ -282,7 +282,7 @@ impl Default for AgentApi {
                                             tgid: tsm.tgid,
                                             process_name: comm_to_string(&tsm.comm),
                                             local_port: tsm.lport as u32,
-                                            remote_port: tsm.dport_be as u32,
+                                            remote_port: u16::from_be(tsm.dport_be) as u32,
                                             address_family: tsm.af as u32,
                                             src_address_v4: format_ipv4(tsm.saddr_v4),
                                             dst_address_v4: format_ipv4(tsm.daddr_v4),

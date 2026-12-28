@@ -1,6 +1,7 @@
 use core::net::Ipv4Addr;
 
 use aya_ebpf::{
+    bindings::{TC_ACT_OK, TC_ACT_SHOT},
     helpers::{bpf_get_current_pid_tgid},
     programs::{TcContext},
 };
@@ -18,8 +19,8 @@ use crate::offsets::OFFSETS;
 // The functions returns the following info:
 //      - source ip (src_ip)
 //      - destination ip (dst_ip)
-//      - source port (src_port)
-//      - destination port (dst_port)
+//      - source port (src_port), in network byte order
+//      - destination port (dst_port), in network byte order
 //      - protocol (proto)
 //      - kernel PID (pid)
 //
@@ -27,14 +28,15 @@ use crate::offsets::OFFSETS;
 // Users can directly block one ip or a list of ips. The ip addresses goes directly into the blocklist hashmap 
 // and allows users to block the ips before entering into the userspace
 //
-// Returns a Result with a unit type () and a i64 error code
+// Returns a Result with the TC action and a i64 error code. The action is TC_ACT_SHOT only when the source address
+// is in the blocklist. The error means that the IPv4 header cannot be read
 
-pub fn try_identity_classifier(ctx: TcContext) -> Result<(), i64> {
+pub fn try_identity_classifier(ctx: TcContext) -> Result<i32, i64> {
     let eth_proto = u16::from_be(ctx.load::<u16>(12).map_err(|_| 1)?);
 
     // only ipv4 protcol allowed
     if eth_proto != OFFSETS::IPV4_ETHERTYPE {
-        return Ok(());
+        return Ok(TC_ACT_OK);
     }
 
     // read if the packets has Options
@@ -45,21 +47,22 @@ pub fn try_identity_classifier(ctx: TcContext) -> Result<(), i64> {
 
     // get the source ip,destination ip and connection id
     let src_ip = ctx.load::<u32>(OFFSETS::SRC_T0TAL_BYTES_OFFSET).map_err(|_| 1)?; // ETH+SOURCE_ADDRESS
-    let src_port = u16::from_be(
-        ctx
-            .load::<u16>(
-                OFFSETS::ETH_STACK_BYTES + ip_header_len + OFFSETS::SRC_PORT_OFFSET_FROM_IP_HEADER
-            )
-            .map_err(|_| 1)?
-    ); // 14+IHL-Lenght+0
     let dst_ip = ctx.load::<u32>(OFFSETS::DST_T0TAL_BYTES_OFFSET).map_err(|_| 1)?; // ETH+ DESTINATION_ADDRESS
-    let dst_port = u16::from_be(
-        ctx
-            .load::<u16>(
-                OFFSETS::ETH_STACK_BYTES + ip_header_len + OFFSETS::DST_PORT_OFFSET_FROM_IP_HEADER
-            )
-            .map_err(|_| 1)?
-    ); // 14+IHL-Lenght+0
+
+    // Only the first fragment of a datagram has the ports, and the last one can be shorter than the 4 bytes read
+    // here. A packet without ports is reported with port 0. The byte order is left as it is in the packet because
+    // the userspace converts it
+    let fragment_offset = u16::from_be(
+        ctx.load::<u16>(OFFSETS::ETH_STACK_BYTES + OFFSETS::IPV4_FRAGMENT_OFFSET).map_err(|_| 1)?
+    ) & 0x1fff;
+    let load_port = |port_offset: usize| {
+        if fragment_offset != 0 {
+            return 0;
+        }
+        ctx.load::<u16>(OFFSETS::ETH_STACK_BYTES + ip_header_len + port_offset).unwrap_or(0) // 14+IHL-Lenght+offset
+    };
+    let src_port = load_port(OFFSETS::SRC_PORT_OFFSET_FROM_IP_HEADER);
+    let dst_port = load_port(OFFSETS::DST_PORT_OFFSET_FROM_IP_HEADER);
     let proto = u8::from_be(ctx.load::<u8>(OFFSETS::PROTOCOL_T0TAL_BYTES_OFFSET).map_err(|_| 1)?);
 
     let pid: u32 = bpf_get_current_pid_tgid() as u32;
@@ -80,7 +83,7 @@ pub fn try_identity_classifier(ctx: TcContext) -> Result<(), i64> {
             "Blocking address: {}. Reason: Address is in a BLOCKLIST",
             Ipv4Addr::from(src_ip_key)
         );
-        return Err(1);
+        return Ok(TC_ACT_SHOT);
     } else {
         let key = ConnArray {
             src_ip,
@@ -102,5 +105,5 @@ pub fn try_identity_classifier(ctx: TcContext) -> Result<(), i64> {
             EVENTS.output(&ctx, &log, 0); //output to userspace
         }
     }
-    Ok(())
+    Ok(TC_ACT_OK)
 }

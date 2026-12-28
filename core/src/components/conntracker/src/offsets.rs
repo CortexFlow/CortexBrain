@@ -49,6 +49,7 @@ impl OFFSETS {
     pub const SRC_BYTE_OFFSET: usize = 12; // source address offset for ipv4 addresses
     pub const DST_BYTE_OFFSET: usize = 16; // destination address offset for ipv4 addresses
     pub const IPV4_PROTOCOL_OFFSET: usize = 9; // ipv4 protocol offset
+    pub const IPV4_FRAGMENT_OFFSET: usize = 6; // ipv4 flags (3 bits) and fragment offset (13 bits)
 
     //ETHERNET STACK
     pub const SRC_MAC: usize = 6; // source mac address offset
