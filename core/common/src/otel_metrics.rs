@@ -275,11 +275,17 @@ impl Metrics {
     ) -> Vec<KeyValue> {
         let mut attrs = Vec::with_capacity(11);
 
+        if let Some(tgid) = metadata.tgid {
+            attrs.push(KeyValue::new("tgid", tgid as i64));
+        } else {
+            attrs.push(KeyValue::new(
+                "tid",
+                metadata.tid.map(|t| t as i64).unwrap_or(-1),
+            ));
+        }
+
         // base
-        attrs.push(KeyValue::new(
-            "tgid",
-            metadata.tgid.map(|v| v as i64).unwrap_or(-1),
-        ));
+
         attrs.push(KeyValue::new("command", metadata.command.clone()));
 
         // container metadata

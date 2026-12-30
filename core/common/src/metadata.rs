@@ -1,6 +1,6 @@
 use kube::Client;
 use std::collections::HashMap;
-use std::fs;
+use std::fs::{self, read_to_string};
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, OnceLock};
@@ -30,6 +30,7 @@ pub enum RequestCacheOutcome {
 #[derive(Debug, Clone)]
 pub struct Metadata {
     pub tgid: Option<u32>,
+    pub tid: Option<u32>,
     pub cgroup_id: Option<u64>,
     pub command: String,
     pub runtime: ContainerRuntime,
@@ -49,6 +50,25 @@ impl Metadata {
             .to_string();
         Self {
             tgid,
+            tid: None,
+            cgroup_id,
+            command,
+            runtime: ContainerRuntime::Unknown,
+            container_name: None,
+            container_id: None,
+            pod_name: None,
+            namespace: None,
+            host_os: None,
+            request_cache_outcome: None,
+        }
+    }
+    pub fn from_ebpf_tid(tid: Option<u32>, cgroup_id: Option<u64>, command: &[u8]) -> Self {
+        let command = String::from_utf8_lossy(command)
+            .trim_end_matches('\0')
+            .to_string();
+        Self {
+            tgid: None,
+            tid,
             cgroup_id,
             command,
             runtime: ContainerRuntime::Unknown,
@@ -89,6 +109,16 @@ impl Metadata {
         } else {
             debug!("Cannot resolve tgid with Docker");
         }
+
+        if let Some(tid) = self.tid
+            && self.try_resolve_tid(tid, cache).await
+        {
+            self.host_os = None;
+            return;
+        } else {
+            debug!("Cannot resolve tid");
+        }
+
         self.mark_host_os_if_no_container();
     }
 
@@ -116,10 +146,7 @@ impl Metadata {
         cache: &Arc<RwLock<ServiceCache>>,
     ) -> bool {
         let Some(cgroup_path) = cached_cgroup_path_by_id(cgroup_id) else {
-            debug!(
-                "cgroup_id {} not found under {}",
-                cgroup_id, CGROUP_ROOT
-            );
+            debug!("cgroup_id {} not found under {}", cgroup_id, CGROUP_ROOT);
             return false;
         };
 
@@ -227,6 +254,76 @@ impl Metadata {
         }
         false
     }
+
+    pub async fn try_resolve_tid(&mut self, tid: u32, cache: &Arc<RwLock<ServiceCache>>) -> bool {
+        // TODO: add tid cache and request cache
+        if let Some(command) = resolve_command_from_tid(tid) {
+            self.command = command.trim_end_matches(['\n', '\r']).to_string();
+        }
+
+        // try reading the cgroup
+        if let Some(cgroup_info) = fs::read_to_string(format!("/proc/{tid}/cgroup")).ok() {
+            let cgroup_path = cgroup_info
+                .lines()
+                .find_map(|line| line.split(':').nth(2)) // su v2 basta strip_prefix("0::")
+                .unwrap_or("");
+
+            // try extracting the kubernetes pod
+            if let Some(id) = extract_pod_uid(cgroup_path.to_string())
+                && kubernetes_available().await
+            {
+                self.container_id = Some(id.clone());
+                debug!(
+                    "Resolving container id {:?} using the pod UID",
+                    self.container_id
+                );
+                self.runtime = ContainerRuntime::Kubernetes;
+
+                // get pod from cache
+                // acquire cache lock
+                let cache_lock = cache.read().await;
+                match cache_lock.get_from_cache(&id).await {
+                    Some(cached_data) => {
+                        self.pod_name = Some(cached_data[0].clone());
+                        self.namespace = Some(cached_data[1].clone());
+                        return true;
+                    }
+                    None => {
+                        return false;
+                    }
+                }
+            }
+
+            // try to extract the Docker container in case Kubernetes is not available
+            if let Some(id) = extract_container_id_from_path(&cgroup_path) {
+                self.container_id = Some(id.clone());
+                debug!(
+                    "Resolving container id {:?} using the docker fs",
+                    self.container_id
+                );
+                self.runtime = ContainerRuntime::Docker;
+
+                let cache_lock = cache.read().await;
+                match cache_lock.get_from_cache(&id).await {
+                    Some(cached_data) => {
+                        self.container_name = Some(cached_data[0].clone());
+                        self.namespace = Some(cached_data[1].clone());
+                        return true;
+                    }
+                    None => match resolve_docker_name(&id) {
+                        Some(name) => {
+                            self.container_name = Some(name);
+                            self.namespace = None;
+                            return true;
+                        }
+                        None => return false,
+                    },
+                }
+            }
+        }
+
+        false
+    }
 }
 
 /// Helpers
@@ -279,6 +376,15 @@ fn resolve_docker_name(container_id: &str) -> Option<String> {
     }
 
     Some(image_name.to_string())
+}
+
+fn resolve_command_from_tid(tid: u32) -> Option<String> {
+    let filename = format!("/proc/{}/task/{}/comm", tid, tid);
+    let command = read_to_string(filename).ok();
+    match command {
+        Some(c) => return Some(c),
+        None => return None,
+    }
 }
 
 fn extract_pod_uid(cgroup_path: String) -> Option<String> {
@@ -532,7 +638,11 @@ mod tests {
                 "b8701d38-3791-422d-ad15-890ad1a0844b",
             ),
         ] {
-            assert_eq!(extract_pod_uid(path.to_string()).as_deref(), Some(uid), "{path}");
+            assert_eq!(
+                extract_pod_uid(path.to_string()).as_deref(),
+                Some(uid),
+                "{path}"
+            );
         }
     }
 
@@ -602,7 +712,8 @@ mod tests {
 
     #[test]
     fn find_cgroup_path_by_id_walks_nested_directories() {
-        let root = std::env::temp_dir().join(format!("cortexbrain-cgroup-test-{}", std::process::id()));
+        let root =
+            std::env::temp_dir().join(format!("cortexbrain-cgroup-test-{}", std::process::id()));
         let target = root.join("kubepods.slice/kubepods-pod93580201_87d5_44e6_9779_f6153ca17637.slice/cri-containerd-abc.scope");
         fs::create_dir_all(&target).unwrap();
         fs::create_dir_all(root.join("system.slice/docker-1.scope")).unwrap();

@@ -10,13 +10,13 @@
 //! 5. Blocks until `Ctrl-C` is received, then shuts down cleanly.
 
 use anyhow::Context;
-use aya::Ebpf;
+use aya::{EbpfLoader, util::KernelVersion};
 use std::{
     env, fs,
     path::Path,
     sync::{Arc, Mutex},
 };
-use tracing::{error, info};
+use tracing::{error, info, warn};
 mod helpers;
 mod otel_init;
 use crate::helpers::{event_listener, resolve_libssl_path};
@@ -28,6 +28,15 @@ use cortexbrain_common::{
     map_handlers::{init_bpf_maps, map_pinner},
     program_handlers::{load_program, load_tracepoint_program, load_uprobe_program},
 };
+
+// Linux 6.16 changed the sched_stat_wait comm field from an inline 16-byte array
+// to a __data_loc descriptor. The eBPF tracer uses this constant to choose the
+// layout of the running kernel.
+fn sched_stat_wait_data_loc(kernel_version: Option<KernelVersion>) -> u8 {
+    kernel_version
+        .is_some_and(|version| version >= KernelVersion::new(6, 16, 0))
+        .into()
+}
 
 #[tokio::main]
 async fn main() -> Result<(), anyhow::Error> {
@@ -42,7 +51,16 @@ async fn main() -> Result<(), anyhow::Error> {
     let bpf_path =
         env::var(constants::BPF_PATH).context("BPF_PATH environment variable required")?;
     let data = fs::read(Path::new(&bpf_path)).context("Failed to load file from path")?;
-    let bpf = Arc::new(Mutex::new(Ebpf::load(&data)?));
+    let kernel_version = KernelVersion::current().ok();
+    let sched_stat_wait_data_loc = sched_stat_wait_data_loc(kernel_version);
+    if kernel_version.is_none() {
+        warn!("Could not detect the kernel version: assuming the pre-6.16 sched_stat_wait format");
+    }
+    let bpf = Arc::new(Mutex::new(
+        EbpfLoader::new()
+            .set_global("SCHED_STAT_WAIT_DATA_LOC", &sched_stat_wait_data_loc, false)
+            .load(&data)?,
+    ));
     let tcp_bpf = bpf.clone();
     let tcp_rev_bpf = bpf.clone();
     let tcp_v6_bpf = bpf.clone();
@@ -216,5 +234,32 @@ async fn main() -> Result<(), anyhow::Error> {
             shutdown_opentelemetry();
             Err(e)
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sched_stat_wait_format_follows_kernel_version() {
+        for (major, minor, patch, expected) in [
+            (5, 15, 0, 0),
+            (6, 15, 255, 0),
+            (6, 16, 0, 1),
+            (6, 17, 0, 1),
+            (7, 0, 0, 1),
+        ] {
+            assert_eq!(
+                sched_stat_wait_data_loc(Some(KernelVersion::new(major, minor, patch))),
+                expected,
+                "{}.{}.{}",
+                major,
+                minor,
+                patch
+            );
+        }
+        // Unknown version: keep the pre-6.16 layout.
+        assert_eq!(sched_stat_wait_data_loc(None), 0);
     }
 }

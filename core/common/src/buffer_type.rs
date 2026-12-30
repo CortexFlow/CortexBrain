@@ -172,10 +172,10 @@ unsafe impl aya::Pod for MemAlloc {}
 #[repr(C, packed)]
 #[derive(Clone, Copy, Zeroable)]
 pub struct SchedStatWait {
-    pub tgid: u32,
+    pub tid: u32,
     pub delay: u64,
     pub command: [u8; TASK_COMM_LEN],
-    pub cgroup_id: u64,
+    //pub cgroup_id: u64,
 }
 #[cfg(feature = "monitoring-structs")]
 unsafe impl aya::Pod for SchedStatWait {}

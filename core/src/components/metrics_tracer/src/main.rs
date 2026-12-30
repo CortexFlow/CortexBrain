@@ -13,13 +13,13 @@ use crate::bindings::net_device;
 use crate::cpu::{cpu_idle, per_cpu_bytes_alloc, sched_stat_runtime, sched_stat_wait};
 use crate::data_structures::CpuFrequency;
 use crate::data_structures::NET_METRICS;
+use crate::data_structures::SchedStatRuntime;
 use crate::data_structures::{CPU_FREQUENCY, SchedStatWait};
 use crate::data_structures::{
     CPU_IDLE, PacketLossMetrics, TASK_COMM_LEN, TIME_STAMP_EVENTS, TIME_STAMP_START,
     TimeStampEvent, TimeStampStartInfo,
 };
 use crate::data_structures::{SCHED_STAT_RUNTIME, SCHED_STAT_WAIT};
-use crate::data_structures::SchedStatRuntime;
 use crate::memory::trace_memory_allocation;
 use crate::network::{detect_packet_loss, on_connect, on_rcv_state_process};
 use crate::ssl::{try_ssl_event_end, try_ssl_start};
@@ -135,14 +135,7 @@ fn trace_sched_stat_wait(ctx: TracePointContext) -> u32 {
 }
 
 fn sched_stat_wait_tracer(ctx: &TracePointContext) -> Result<(), i64> {
-    let (tgid, delay, command, cgroup_id) = sched_stat_wait(ctx)?;
-
-    let sched_stat_wait_data = SchedStatWait {
-        tgid,
-        delay,
-        command,
-        cgroup_id,
-    };
+    let sched_stat_wait_data = sched_stat_wait(ctx)?;
 
     unsafe { SCHED_STAT_WAIT.output(ctx, &sched_stat_wait_data, 0) };
 

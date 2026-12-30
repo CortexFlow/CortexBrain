@@ -740,9 +740,9 @@ impl Consumer {
 
                 match exporter {
                     "otlp" => {
-                        let mut metadata = Metadata::from_ebpf(
-                            Some(sched_stat_wait.tgid),
-                            Some(sched_stat_wait.cgroup_id),
+                        let mut metadata = Metadata::from_ebpf_tid(
+                            Some(sched_stat_wait.tid),
+                            None,
                             &sched_stat_wait.command,
                         );
                         metadata.enrich(&cache).await;
@@ -752,7 +752,7 @@ impl Consumer {
                     _ => continue,
                 }
 
-                let tgid = sched_stat_wait.tgid;
+                let tgid = sched_stat_wait.tid;
                 let command = String::from_utf8_lossy(&sched_stat_wait.command);
                 let delay = sched_stat_wait.delay;
 
